@@ -14,14 +14,14 @@
 static DeviceButtons buttonsCfg() { return DeviceButtons{L_BTN, R_BTN, UP_BTN, DW_BTN, SEL_BTN}; }
 
 void _setup_gpio() {
-    // Tạm giải phóng chân 1, 2 khỏi Micro để nhường bus I2S cho loa MAX98357A
+    // Cau hinh loa I2S MAX98357A: BCLK=1, LRC=2, DOUT=42, MCLK=NC
+    bruceConfigPins.speaker_bus = {(gpio_num_t)1, (gpio_num_t)2, (gpio_num_t)42, GPIO_NUM_NC};
+
+    // Tam giai phong chan 1, 2 khoi Micro va UART de tranh xung dot voi loa I2S
     bruceConfigPins.mic_bus = {
         (gpio_num_t)-1, (gpio_num_t)-1, (gpio_num_t)-1, MIC_TYPE_I2S_PHILIPS
     };
-
-    // Đặt buzzer = -1 để firmware không ưu tiên Buzzer thay vì loa I2S
     bruceConfigPins.buzzer = -1;
-
     bruceConfigPins.sys_i2c = {(gpio_num_t)47, (gpio_num_t)48}; // sda, scl
     bruceConfigPins.i2c_bus = {(gpio_num_t)47, (gpio_num_t)48}; // sda, scl (Grove)
     bruceConfigPins.rfTx = 47;
@@ -29,8 +29,6 @@ void _setup_gpio() {
     bruceConfigPins.irTx = 5;
     bruceConfigPins.irRx = 4;
     bruceConfigPins.rotation = 1;
-
-    // Giải phóng chân 1 và 2 khỏi UART/GPS/BadUSB để tránh xung đột với BCLK(1) và LRC(2)
     bruceConfigPins.uart_bus = {(gpio_num_t)-1, (gpio_num_t)-1};
     bruceConfigPins.gps_bus = {(gpio_num_t)-1, (gpio_num_t)-1};
     bruceConfigPins.badusb_bus = {(gpio_num_t)-1, (gpio_num_t)-1};
