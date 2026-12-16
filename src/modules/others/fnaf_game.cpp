@@ -753,7 +753,7 @@ void fnaf_loop() {
                 String imgPath = "/fnaf_img/" + jumpscareWho + ".jpg";
                 imgPath.toLowerCase();
                 if (SD.exists(imgPath)) {
-                    tft.drawJpgFile(SD, imgPath.c_str(), 0, 0);
+                    drawImg(SD, imgPath, 0, 0);
                 } else {
                     drawJumpscareHead(tftWidth / 2, tftHeight / 2, jumpscareWho);
                 }
