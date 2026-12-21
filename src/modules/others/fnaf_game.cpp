@@ -347,22 +347,14 @@ static void drawOffice() {
     tft.fillRect(midX - 6, deskY - 11, 12, 6, (animTick % 6 < 3) ? C_LIGHTGRAY : C_GRAY);
 }
 
-static void drawCameraView() {
-    int vx = 8, vy = 16, vw = tftWidth - 16, vh = tftHeight - 32;
-
-    if (needFullRedraw) {
-        tft.fillScreen(C_BLACK);
-        updateHUDPartial(true);
-        tft.fillRect(vx, vy, vw, vh, C_DARKGRAY);
-
-        for (int sl = vy + 16; sl < vy + vh - 4; sl += 8)
-            tft.drawFastHLine(vx + 2, sl, vw - 4, C_BLACK);
-
+// Ham ho tro ve anh tu SD cho Camera, neu khong co thi ve hinh khoi du phong
+static void drawCamAssetOrFallback(const String &fileName, int vx, int vy, int vw, int vh) {
+    String imgPath = "/fnaf_img/" + fileName;
+    if (SD.exists(imgPath)) {
+        drawImg(SD, imgPath, vx, vy);
+    } else {
         int roomMidX = vx + vw / 2;
         int roomMidY = vy + vh / 2 + 6;
-        tft.setTextSize(1);
-        tft.setTextColor(C_WHITE, C_DARKGRAY);
-
         if (currentCam == 0) {
             tft.fillRect(vx + 2, vy + 14, 16, vh - 26, C_DARKRED);
             tft.fillRect(vx + vw - 18, vy + 14, 16, vh - 26, C_DARKRED);
@@ -376,44 +368,79 @@ static void drawCameraView() {
             if (freddy.loc == 1) drawAnimatronicHead(roomMidX, roomMidY - 5, "FREDDY");
             if (chica.loc == 1) drawAnimatronicHead(roomMidX + 26, roomMidY - 5, "CHICA");
         } else if (currentCam == 2) {
-            if (bonnie.loc == 2) drawAnimatronicHead(roomMidX, roomMidY, "BONNIE");
-            else if (bonnie.loc == 5) {
-                drawAnimatronicHead(roomMidX - 24, roomMidY, "BONNIE");
-                tft.setCursor(roomMidX - 10, roomMidY - 4);
-                tft.print("DANG O CUA TRAI!");
-            }
-            if (foxy.running) {
-                tft.fillRect(roomMidX - 54, roomMidY + 10, 108, 12, C_DARKRED);
-                tft.setTextColor(C_WHITE, C_DARKRED);
-                tft.setCursor(roomMidX - 50, roomMidY + 12);
-                tft.print("! FOXY O CUA TRAI !");
-            }
+            if (bonnie.loc == 2 || bonnie.loc == 5) drawAnimatronicHead(roomMidX, roomMidY, "BONNIE");
+            if (foxy.running) drawAnimatronicHead(roomMidX + 24, roomMidY, "FOXY");
         } else if (currentCam == 3) {
-            if (chica.loc == 3) drawAnimatronicHead(roomMidX - 16, roomMidY, "CHICA");
-            if (freddy.loc == 3) drawAnimatronicHead(roomMidX + 16, roomMidY, "FREDDY");
-            if (chica.loc == 6 || freddy.loc == 6) {
-                tft.setCursor(roomMidX - 52, roomMidY + 12);
-                tft.print("CO QUAI O CUA PHAI!");
-            }
+            if (chica.loc == 3 || chica.loc == 6) drawAnimatronicHead(roomMidX - 16, roomMidY, "CHICA");
+            if (freddy.loc == 3 || freddy.loc == 6) drawAnimatronicHead(roomMidX + 16, roomMidY, "FREDDY");
         } else if (currentCam == 4) {
             tft.fillRect(vx + 12, vy + 16, 20, vh - 20, C_PURPLE);
             tft.fillRect(vx + vw - 32, vy + 16, 20, vh - 20, C_PURPLE);
-            tft.setCursor(roomMidX - 40, roomMidY - 4);
-            if (foxy.stage == 0) tft.print("REM DANG DONG");
-            else if (foxy.stage == 1) {
-                drawAnimatronicHead(roomMidX, roomMidY - 4, "FOXY");
-                tft.setCursor(roomMidX - 40, roomMidY + 10);
-                tft.print("DANG LO DAU RA");
-            } else if (foxy.stage == 2) {
-                drawAnimatronicHead(roomMidX, roomMidY - 4, "FOXY");
-                tft.setCursor(roomMidX - 32, roomMidY + 10);
-                tft.print("SAP LAO RA!");
-            } else tft.print("DANG O CUA TRAI!");
+            if (foxy.stage == 1 || foxy.stage == 2) drawAnimatronicHead(roomMidX, roomMidY - 4, "FOXY");
+        }
+    }
+}
+
+static void drawCameraView() {
+    int vx = 8, vy = 16, vw = tftWidth - 16, vh = tftHeight - 32;
+
+    if (needFullRedraw) {
+        tft.fillScreen(C_BLACK);
+        updateHUDPartial(true);
+        tft.fillRect(vx, vy, vw, vh, C_DARKGRAY);
+
+        // Chon ten file anh JPG tuong ung voi trang thai nhan vat o tung Camera
+        String camImg = "cam" + String(currentCam) + "_empty.jpg";
+        if (currentCam == 0) {
+            if (bonnie.loc == 0 && chica.loc == 0 && freddy.loc == 0) camImg = "cam0_all.jpg";
+            else if (freddy.loc == 0) camImg = "cam0_freddy.jpg";
+            else camImg = "cam0_empty.jpg";
+        } else if (currentCam == 1) {
+            if (bonnie.loc == 1) camImg = "cam1_bonnie.jpg";
+            else if (chica.loc == 1) camImg = "cam1_chica.jpg";
+            else if (freddy.loc == 1) camImg = "cam1_freddy.jpg";
+        } else if (currentCam == 2) {
+            if (foxy.running) camImg = "cam2_foxy.jpg";
+            else if (bonnie.loc == 2 || bonnie.loc == 5) camImg = "cam2_bonnie.jpg";
+        } else if (currentCam == 3) {
+            if (freddy.loc == 3 || freddy.loc == 6) camImg = "cam3_freddy.jpg";
+            else if (chica.loc == 3 || chica.loc == 6) camImg = "cam3_chica.jpg";
+        } else if (currentCam == 4) {
+            if (foxy.stage == 1) camImg = "cam4_foxy1.jpg";
+            else if (foxy.stage == 2) camImg = "cam4_foxy2.jpg";
+            else if (foxy.stage >= 3) camImg = "cam4_empty.jpg";
         }
 
+        // Ve anh tu the SD (hoac hinh khoi neu chua co anh)
+        drawCamAssetOrFallback(camImg, vx, vy, vw, vh);
+
+        // Ve duong ke ngang kieu camera giam sat
+        for (int sl = vy + 16; sl < vy + vh - 4; sl += 8)
+            tft.drawFastHLine(vx + 2, sl, vw - 4, C_BLACK);
+
+        int roomMidX = vx + vw / 2;
+        int roomMidY = vy + vh / 2 + 6;
+        tft.setTextSize(1);
+        tft.setTextColor(C_WHITE, C_DARKRED);
+
+        // Thong bao canh bao chu tren man hinh
+        if (currentCam == 2 && bonnie.loc == 5) {
+            tft.setCursor(roomMidX - 48, roomMidY - 4);
+            tft.print("DANG O CUA TRAI!");
+        }
+        if (currentCam == 2 && foxy.running) {
+            tft.setCursor(roomMidX - 50, roomMidY + 12);
+            tft.print("! FOXY O CUA TRAI !");
+        }
+        if (currentCam == 3 && (chica.loc == 6 || freddy.loc == 6)) {
+            tft.setCursor(roomMidX - 52, roomMidY + 12);
+            tft.print("CO QUAI O CUA PHAI!");
+        }
+
+        // Khung vien xanh va ten Camera
         tft.drawRect(vx, vy, vw, vh, C_GREEN);
         tft.drawRect(vx + 1, vy + 1, vw - 2, vh - 2, C_GREEN);
-        tft.setTextColor(C_GREEN, C_DARKGRAY);
+        tft.setTextColor(C_GREEN, C_BLACK);
         tft.setCursor(vx + 6, vy + 6);
         tft.print(camNames[currentCam]);
 
@@ -503,288 +530,4 @@ static void updateAI() {
         if (freddy.moveTimer >= (int)(240 / difficulty)) {
             freddy.moveTimer = 0;
             if (gameState != STATE_CAM && random(100) < 50) {
-                if (freddy.loc == 0) freddy.loc = 1;
-                else if (freddy.loc == 1) freddy.loc = 3;
-                else if (freddy.loc == 3) {
-                    freddy.loc = 6;
-                    freddy.doorTimer = 0;
-                    playSfxAsync("freddy_laugh", 110, 80);
-                }
-                if (gameState == STATE_OFFICE && rightLightOn) needFullRedraw = true;
-            }
-        }
-        if (freddy.loc == 6) {
-            freddy.doorTimer++;
-            if (freddy.doorTimer > 155) {
-                if (rightDoorClosed) {
-                    freddy.loc = 3;
-                    freddy.doorTimer = 0;
-                    _tone(220, 45, PLAYBACK_ASYNC);
-                    if (gameState == STATE_OFFICE && rightLightOn) needFullRedraw = true;
-                } else {
-                    triggerJumpscare("FREDDY");
-                    return;
-                }
-            }
-        }
-    }
-
-    if (!foxy.running) {
-        if (!(gameState == STATE_CAM && currentCam == 4)) {
-            foxy.moveTimer++;
-            if (foxy.moveTimer >= (int)(260 / difficulty)) {
-                foxy.moveTimer = 0;
-                foxy.stage++;
-                if (foxy.stage >= 3) {
-                    foxy.running = true;
-                    foxy.runTimer = 0;
-                    playSfxAsync("foxy_run", 650, 70);
-                }
-                if (gameState == STATE_CAM && (currentCam == 4 || currentCam == 2)) needFullRedraw = true;
-            }
-        }
-    } else {
-        foxy.runTimer++;
-        if (foxy.runTimer > 140) {
-            if (leftDoorClosed) {
-                power = max(0.0f, power - 3.0f);
-                foxy.running = false;
-                foxy.stage = 0;
-                foxy.runTimer = 0;
-                playSfxAsync("foxy_knock", 120, 120);
-                if (gameState == STATE_CAM || (gameState == STATE_OFFICE && leftLightOn)) needFullRedraw = true;
-            } else {
-                triggerJumpscare("FOXY");
-                return;
-            }
-        }
-    }
-}
-
-static void showStartScreen() {
-    tft.fillScreen(C_BLACK);
-    tft.setTextSize(1);
-    tft.setTextColor(C_WHITE, C_BLACK);
-    tft.setCursor(16, 14);
-    tft.print("5 DEM KINH HOANG (C++ ASYNC)");
-    drawAnimatronicHead(tftWidth / 2, 40, "FREDDY");
-    tft.setCursor(8, 60);
-    tft.print("<-/-> : Quay mat / Doi CAM");
-    tft.setCursor(8, 72);
-    tft.print("OK    : Mo / Tat Camera");
-    tft.setCursor(8, 84);
-    tft.print("LEN/XUONG : Bat Den / Cua");
-    int imgCount = (hasBonImg ? 1 : 0) + (hasChiImg ? 1 : 0) + (hasFreImg ? 1 : 0) + (hasFoxImg ? 1 : 0);
-    tft.setCursor(8, 96);
-    tft.printf("Anh SD: %d/4 | Dual-Core Audio", imgCount);
-    tft.setCursor(12, 114);
-    tft.print("An OK de bat dau truc dem");
-}
-
-static void showWinScreen() {
-    tft.fillScreen(C_BLACK);
-    tft.setTextSize(2);
-    tft.setTextColor(C_YELLOW, C_BLACK);
-    tft.setCursor(tftWidth / 2 - 52, 42);
-    tft.print("6:00 SANG");
-    tft.setTextSize(1);
-    tft.setTextColor(C_WHITE, C_BLACK);
-    tft.setCursor(tftWidth / 2 - 70, 72);
-    tft.print("BAN DA SONG SOT QUA DEM!");
-    tft.setCursor(tftWidth / 2 - 50, 96);
-    tft.print("An OK de choi lai");
-}
-
-void fnaf_setup() {
-    scanAssets();
-    gameState = STATE_START;
-    showStartScreen();
-    fnaf_loop();
-}
-
-void fnaf_loop() {
-    while (true) {
-        if (check(EscPress)) {
-            stopAudioPlayback();
-            returnToMenu = true;
-            break;
-        }
-
-        animTick++;
-
-        if (gameState == STATE_START) {
-            if (check(SelPress)) {
-                playSfxAsync("start", 1000, 40);
-                resetNight();
-            }
-        } else if (gameState == STATE_OFFICE || gameState == STATE_CAM) {
-            timeTicks++;
-            if (timeTicks >= ticksPerHour) {
-                timeTicks = 0;
-                nightHour++;
-                playSfxAsync("hour", 750, 50);
-                if (nightHour >= 6) {
-                    gameState = STATE_WIN;
-                    showWinScreen();
-                    playSfxAsync("win", 1046, 300);
-                    continue;
-                }
-            }
-
-            float drain = 0.0032f;
-            if (gameState == STATE_CAM) drain += 0.0085f;
-            if (leftDoorClosed) drain += 0.0095f;
-            if (rightDoorClosed) drain += 0.0095f;
-            if (leftLightOn) drain += 0.0075f;
-            if (rightLightOn) drain += 0.0075f;
-
-            power -= drain;
-            if (power <= 0.0f) {
-                power = 0.0f;
-                leftDoorClosed = false;
-                rightDoorClosed = false;
-                leftLightOn = false;
-                rightLightOn = false;
-                gameState = STATE_POWEROUT;
-                jumpscareTimer = 0;
-                tft.fillScreen(C_BLACK);
-                tft.setTextSize(1);
-                tft.setTextColor(C_WHITE, C_BLACK);
-                tft.setCursor(tftWidth / 2 - 42, tftHeight / 2);
-                tft.print("MAT DIEN ROI...");
-                playSfxAsync("powerout", 180, 300);
-                continue;
-            }
-
-            if (gameState == STATE_OFFICE) {
-                if (check(PrevPress)) {
-                    if (lookDir > 0) {
-                        lookDir--;
-                        playSfxAsync("turn", 700, 20);
-                        leftLightOn = false;
-                        rightLightOn = false;
-                        needFullRedraw = true;
-                    }
-                }
-                if (check(NextPress)) {
-                    if (lookDir < 2) {
-                        lookDir++;
-                        playSfxAsync("turn", 700, 20);
-                        leftLightOn = false;
-                        rightLightOn = false;
-                        needFullRedraw = true;
-                    }
-                }
-                if (check(UpPress)) {
-                    if (lookDir == 0) {
-                        leftLightOn = !leftLightOn;
-                        rightLightOn = false;
-                        if (leftLightOn && (bonnie.loc == 5 || foxy.running)) {
-                            playSfxAsync("scare", 420, 90);
-                        } else {
-                            playSfxAsync(leftLightOn ? "light_on" : "light_off", leftLightOn ? 1150 : 600, 30);
-                        }
-                        needFullRedraw = true;
-                    } else if (lookDir == 2) {
-                        rightLightOn = !rightLightOn;
-                        leftLightOn = false;
-                        if (rightLightOn && (chica.loc == 6 || freddy.loc == 6)) {
-                            playSfxAsync("scare", 420, 90);
-                        } else {
-                            playSfxAsync(rightLightOn ? "light_on" : "light_off", rightLightOn ? 1150 : 600, 30);
-                        }
-                        needFullRedraw = true;
-                    }
-                }
-                if (check(DownPress)) {
-                    if (lookDir == 0) {
-                        leftDoorClosed = !leftDoorClosed;
-                        playSfxAsync(leftDoorClosed ? "door_close" : "door_open", leftDoorClosed ? 190 : 320, 65);
-                        needFullRedraw = true;
-                    } else if (lookDir == 2) {
-                        rightDoorClosed = !rightDoorClosed;
-                        playSfxAsync(rightDoorClosed ? "door_close" : "door_open", rightDoorClosed ? 190 : 320, 65);
-                        needFullRedraw = true;
-                    }
-                }
-                if (check(SelPress)) {
-                    leftLightOn = false;
-                    rightLightOn = false;
-                    gameState = STATE_CAM;
-                    playSfxAsync("cam_open", 1300, 35);
-                    needFullRedraw = true;
-                }
-            } else if (gameState == STATE_CAM) {
-                if (check(PrevPress)) {
-                    currentCam = (currentCam + 4) % 5;
-                    playSfxAsync("cam_switch", 1050, 25);
-                    needFullRedraw = true;
-                }
-                if (check(NextPress)) {
-                    currentCam = (currentCam + 1) % 5;
-                    playSfxAsync("cam_switch", 1050, 25);
-                    needFullRedraw = true;
-                }
-                if (check(SelPress)) {
-                    gameState = STATE_OFFICE;
-                    playSfxAsync("cam_close", 850, 35);
-                    needFullRedraw = true;
-                }
-            }
-
-            updateAI();
-
-            if (gameState == STATE_OFFICE) drawOffice();
-            else if (gameState == STATE_CAM) drawCameraView();
-
-        } else if (gameState == STATE_POWEROUT) {
-            jumpscareTimer++;
-            if (jumpscareTimer == 55) {
-                drawAnimatronicHead(tftWidth / 2, tftHeight / 2 - 8, "FREDDY");
-                playSfxAsync("music_box", 392, 180);
-            }
-            if (jumpscareTimer > 160) {
-                triggerJumpscare("FREDDY");
-            }
-        } else if (gameState == STATE_JUMPSCARE) {
-            jumpscareTimer++;
-            if (!drawnJpgOnce) {
-                tft.fillScreen(C_BLACK);
-                String imgPath = "/fnaf_img/" + jumpscareWho + ".jpg";
-                imgPath.toLowerCase();
-                if (SD.exists(imgPath)) {
-                    drawImg(SD, imgPath, 0, 0);
-                } else {
-                    drawJumpscareHead(tftWidth / 2, tftHeight / 2, jumpscareWho);
-                }
-                drawnJpgOnce = true;
-            }
-            uint16_t bCol = (jumpscareTimer % 2 == 0) ? C_RED : C_BLACK;
-            tft.drawRect(0, 0, tftWidth, tftHeight, bCol);
-            tft.drawRect(1, 1, tftWidth - 2, tftHeight - 2, bCol);
-
-            if (jumpscareTimer > 55) {
-                tft.fillScreen(C_BLACK);
-                tft.setTextSize(2);
-                tft.setTextColor(C_RED, C_BLACK);
-                tft.setCursor(tftWidth / 2 - 52, 42);
-                tft.print("THUA CUOC");
-                tft.setTextSize(1);
-                tft.setTextColor(C_WHITE, C_BLACK);
-                tft.setCursor(tftWidth / 2 - 54, 68);
-                tft.printf("Bi %s tom gon!", jumpscareWho.c_str());
-                tft.setCursor(tftWidth / 2 - 50, 92);
-                tft.print("An OK de choi lai");
-                gameState = STATE_GAMEOVER;
-            }
-        } else if (gameState == STATE_GAMEOVER || gameState == STATE_WIN) {
-            if (check(SelPress)) {
-                playSfxAsync("start", 1000, 40);
-                resetNight();
-            }
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(16));
-    }
-    delay(150);
-}
+                if
