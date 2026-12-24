@@ -525,11 +525,15 @@ static void updateAI() {
         }
     }
 
-    if (nightHour >= 2) {
-        freddy.moveTimer++;
-        if (freddy.moveTimer >= (int)(240 / difficulty)) {
-            freddy.moveTimer = 0;
-            if (gameState != STATE_CAM && random(100) < 50) {
-                        }
-    }
-    }
+        if (nightHour >= 2) {
+            freddy.moveTimer++;
+            if (freddy.moveTimer >= (int)(240 / difficulty)) {
+                freddy.moveTimer = 0;
+                if (gameState != STATE_CAM && random(100) < 50) {
+                    if (freddy.loc < 6) freddy.loc++;
+                    needFullRedraw = true;
+                }
+            }
+        }
+}
+
