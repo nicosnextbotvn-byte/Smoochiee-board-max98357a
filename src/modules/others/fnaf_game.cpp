@@ -537,3 +537,12 @@ static void updateAI() {
         }
 }
 
+void fnaf_setup() {
+    resetNight();
+    gameState = STATE_START;
+    scanAssets();
+}
+
+void fnaf_loop() {
+    // Tạm để trống hoặc gọi drawOffice() nếu cần
+}
