@@ -530,4 +530,6 @@ static void updateAI() {
         if (freddy.moveTimer >= (int)(240 / difficulty)) {
             freddy.moveTimer = 0;
             if (gameState != STATE_CAM && random(100) < 50) {
-                if
+                        }
+    }
+    }
