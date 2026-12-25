@@ -55,8 +55,8 @@ bool loadState() {
     File in = SD.open(SAVE_FILE, FILE_READ);
     if (!in) return false;
     if (in.parseInt() != 1) { in.close(); return false; }
-    day = max(1, in.parseInt());
-    score = max(0, in.parseInt());
+        day   = std::max(1, (int)in.parseInt());
+    score = std::max(0, (int)in.parseInt());
     step = constrain(in.parseInt(), 0, 39);
     night = (in.parseInt() != 0);
     p = {constrain(in.parseInt(), 1, W - 2), constrain(in.parseInt(), 1, H - 2)};
