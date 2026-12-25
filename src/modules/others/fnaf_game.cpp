@@ -541,6 +541,28 @@ void fnaf_setup() {
     resetNight();
     gameState = STATE_START;
     scanAssets();
+    while (true) {
+        if (check(EscPress)) return;
+        fnaf_loop();
+        delay(20);
+    }
+}
+
+void fnaf_loop() {
+    if (gameState == STATE_START) {
+        if (check(SelPress)) {
+            gameState = STATE_OFFICE;
+            needFullRedraw = true;
+        }
+        return;
+    }
+    updateAI();
+    if (needFullRedraw) {
+        drawOffice();
+        needFullRedraw = false;
+    }
+}
+
 }
 
 void fnaf_loop() {
