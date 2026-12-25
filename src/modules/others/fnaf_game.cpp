@@ -562,9 +562,3 @@ void fnaf_loop() {
         needFullRedraw = false;
     }
 }
-
-}
-
-void fnaf_loop() {
-    // Tạm để trống hoặc gọi drawOffice() nếu cần
-}
