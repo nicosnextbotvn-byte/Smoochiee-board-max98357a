@@ -10,6 +10,7 @@
 #define C_RED        0xF800
 #define C_GREEN      0x07E0
 #define C_BLUE       0x001F
+#define C_CYAN       0x07FF
 #define C_IKEA_BLUE  0x0295
 #define C_IKEA_YEL   0xFFE0
 #define C_ORANGE     0xFD20
