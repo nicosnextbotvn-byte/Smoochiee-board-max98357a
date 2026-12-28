@@ -37,7 +37,8 @@ struct Prop { float x, y; int w, h, kind, hp; bool active; };
 struct Supply { float x, y; int kind; bool active; };
 struct Staff { float x, y; bool active; };
 
-static TFT_eSprite spr = TFT_eSprite(&tft);
+ static TFT_eSPI sprHost = TFT_eSPI();
+static TFT_eSprite spr = TFT_eSprite(&sprHost);
 static bool sprReady = false;
 
 static State3008 gState = ST_START;
@@ -266,7 +267,7 @@ static void render3008() {
     else if (hoverIdx != -1) spr.print("Nhan OK de CAM mon do nay len!");
     else spr.print("Giu OK:Chay nhanh (Sprint)");
 
-    spr.pushSprite(0, 0);
+    tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
 }
 
 void scp3008_setup() {
@@ -287,7 +288,7 @@ void scp3008_setup() {
     spr.setCursor(10, 74); spr.print("- Nhan vien 3008-2 san duoi vao BAN DEM");
     spr.setTextColor(C_IKEA_YEL, C_IKEA_BLUE);
     spr.setCursor(28, tftHeight - 16); spr.print("An OK de vao sieu thi");
-    spr.pushSprite(0, 0);
+    tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
     scp3008_loop();
 }
 
@@ -437,7 +438,7 @@ void scp3008_loop() {
                 spr.setCursor(tftWidth / 2 - 68, 64); spr.printf("Song sot: %d ngay dem", dayNum);
                 spr.setTextColor(C_IKEA_YEL, C_BLACK);
                 spr.setCursor(tftWidth / 2 - 54, 88); spr.print("An OK de choi lai");
-                spr.pushSprite(0, 0);
+                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
                 continue;
             }
             render3008();
