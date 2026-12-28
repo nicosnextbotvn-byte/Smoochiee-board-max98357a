@@ -238,14 +238,17 @@ static void render3008() {
     }
 
     // 6. Vẽ Người chơi & Khung đặt đồ mờ khi đang vác
+    // 6. Vẽ Người chơi & Món đồ xoay vòng tròn quanh người chơi
     spr.fillRect(psx + 2, psy, 5, 4, C_SKIN);
-    spr.fillRect(psx + 1, psy + 4, 7, 4, C_ORANGE);
+    spr.fillRect(psx + 1, psy + 4, 7, 4, sprintMode ? C_CYAN : C_ORANGE);
     spr.fillRect(psx + 1, psy + 8, 2, 3, C_BLUE);
     spr.fillRect(psx + 6, psy + 8, 2, 3, C_BLUE);
+
     if (carriedIdx != -1) {
-        // Vẽ món đồ đang cầm lơ lửng phía trước kèm viền xanh lá báo vị trí đặt
-        int placeX = psx - props[carriedIdx].w / 2 + 4;
-        int placeY = psy - props[carriedIdx].h - 4;
+        float rad = holdAngle * 3.14159f / 180.0f;
+        float radius = 16.0f + max(props[carriedIdx].w, props[carriedIdx].h) / 2.0f;
+        int placeX = (int)(psx + 4 + cos(rad) * radius - props[carriedIdx].w / 2.0f);
+        int placeY = (int)(psy + 5 + sin(rad) * radius - props[carriedIdx].h / 2.0f);
         drawPropSpr(props[carriedIdx], placeX, placeY, true);
     }
 
@@ -256,16 +259,16 @@ static void render3008() {
     spr.setCursor(3, 3);
     spr.printf("N%d %s", dayNum, !isNight ? "NGAY" : (isBloodNight ? "DEM DO" : "DEM"));
     spr.setTextColor(C_WHITE, hudCol);
-    spr.setCursor(68, 3); spr.printf("HP:%d", hp);
-    spr.setCursor(112, 3); spr.printf("NO:%d", hunger);
-    spr.setTextColor(C_GREEN, hudCol);
-    spr.setCursor(tftWidth - 46, 3); spr.printf("CHAY:%d", (int)stamina);
+    spr.setCursor(66, 3); spr.printf("HP:%d", hp);
+    spr.setCursor(110, 3); spr.printf("NO:%d", hunger);
+    spr.setTextColor(sprintMode ? C_CYAN : C_GREEN, hudCol);
+    spr.setCursor(tftWidth - 48, 3); spr.printf("CHAY:%d", (int)stamina);
 
     spr.fillRect(0, tftHeight - 10, tftWidth, 10, C_BLACK);
     spr.setTextColor(C_LIGHTGRAY, C_BLACK); spr.setCursor(4, tftHeight - 9);
-    if (carriedIdx != -1) spr.print("TRAI/PHAI:Xoay do   OK:Dat xuong");
+    if (carriedIdx != -1) spr.print("Giu TRAI/PHAI 1s:Xoay | OK:Dat xuong");
     else if (hoverIdx != -1) spr.print("Nhan OK de CAM mon do nay len!");
-    else spr.print("Giu OK:Chay nhanh (Sprint)");
+    else spr.print(sprintMode ? "DANG CHAY NHANH (OK de tat)" : "OK:Bat/Tat Chay nhanh (Sprint)");
 
     tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
 }
@@ -292,9 +295,15 @@ void scp3008_setup() {
     scp3008_loop();
 }
 
+
+static float holdAngle = 270.0f; // Góc đặt đồ quanh người chơi (270 độ = phía trên đầu)
+static int lastQuarter = 3;
+static bool sprintMode = false;
+
 void scp3008_loop() {
-    static int rotCooldown = 0;
-    static int okHoldTicks = 0;
+    static unsigned long lrHoldStart = 0;
+ 
+    static int lrHoldDir = 0; // -1: Trái, 1: Phải, 0: Không giữ
 
     while (true) {
         if (check(EscPress)) { stopAudioPlayback(); returnToMenu = true; break; }
@@ -302,7 +311,6 @@ void scp3008_loop() {
             if (check(SelPress)) { sfx3008("pickup", 950, 40); resetWorld3008(); }
         } else if (gState == ST_PLAY) {
             bgm3008();
-            if (rotCooldown > 0) rotCooldown--;
 
             if (++cycleTick >= HALF_DAY) {
                 cycleTick = 0; isNight = !isNight;
@@ -320,54 +328,82 @@ void scp3008_loop() {
             }
             if (cycleTick % 160 == 0) { if (hunger > 0) hunger--; else hp -= 2; }
 
-            // Kiểm tra nút OK: Nhấn thả nhanh = Cầm/Đặt | Giữ khi tay không = Chạy nhanh (Sprint)
-            bool okDown = check(SelPress);
-            bool isSprinting = false;
-            if (okDown) {
-                okHoldTicks++;
-                if (carriedIdx == -1 && okHoldTicks > 6 && stamina > 5.0f) {
-                    isSprinting = true;
-                    stamina = max(0.0f, stamina - 1.1f);
+            // Nút OK độc lập: Chỉ dùng để Đặt đồ / Cầm đồ / Bật-Tắt Chạy nhanh
+            if (check(SelPress)) {
+                if (carriedIdx != -1) {
+                    float rad = holdAngle * 3.14159f / 180.0f;
+                    float radius = 16.0f + max(props[carriedIdx].w, props[carriedIdx].h) / 2.0f;
+                    float wx = px + 4 + cos(rad) * radius - props[carriedIdx].w / 2.0f;
+                    float wy = py + 5 + sin(rad) * radius - props[carriedIdx].h / 2.0f;
+
+                    props[carriedIdx].x = constrain(wx, 8, MAP_W - props[carriedIdx].w - 8);
+                    props[carriedIdx].y = constrain(wy, 8, MAP_H - props[carriedIdx].h - 8);
+                    carriedIdx = -1;
+                    lrHoldDir = 0;
+                    sfx3008("place", 700, 50);
+                } else if (hoverIdx != -1) {
+                    carriedIdx = hoverIdx;
+                    hoverIdx = -1;
+                    holdAngle = 270.0f;
+                    lastQuarter = 3;
+                    sprintMode = false;
+                    sfx3008("pickup", 1050, 35);
+                } else {
+                    sprintMode = !sprintMode;
+                    sfx3008("pickup", sprintMode ? 1400 : 800, 25);
                 }
-            } else {
-                if (okHoldTicks > 0 && okHoldTicks <= 10) {
-                    if (carriedIdx != -1) {
-                        // Đặt món đồ xuống vị trí trước mặt
-                        props[carriedIdx].x = constrain(px - props[carriedIdx].w / 2 + 4, 8, MAP_W - props[carriedIdx].w - 8);
-                        props[carriedIdx].y = constrain(py - props[carriedIdx].h - 4, 8, MAP_H - props[carriedIdx].h - 8);
-                        carriedIdx = -1;
-                        sfx3008("place", 700, 45);
-                    } else if (hoverIdx != -1) {
-                        // Cầm món đồ đang phát viền sáng
-                        carriedIdx = hoverIdx;
-                        hoverIdx = -1;
-                        sfx3008("pickup", 1050, 35);
+            }
+
+            // Đọc phím điều hướng
+            bool upNow    = check(UpPress);
+            bool downNow  = check(DownPress);
+            bool leftNow  = check(PrevPress);
+            bool rightNow = check(NextPress);
+
+            // Kiểm tra ấn giữ Trái / Phải đủ 1 giây (1000ms) khi đang cầm đồ để xoay từ từ quanh người chơi
+            bool isRotatingAround = false;
+            if (carriedIdx != -1 && (leftNow || rightNow)) {
+                int curDir = leftNow ? -1 : 1;
+                if (lrHoldDir != curDir) {
+                    lrHoldDir = curDir;
+                    lrHoldStart = millis();
+                } else if (millis() - lrHoldStart >= 1000) {
+                    isRotatingAround = true;
+                    holdAngle += curDir * 3.0f; // Xoay từ từ 3 độ mỗi khung hình (~180 độ/giây)
+                    if (holdAngle >= 360.0f) holdAngle -= 360.0f;
+                    if (holdAngle < 0.0f)    holdAngle += 360.0f;
+
+                    // Tự động đổi chiều ngang/dọc của vật khi xoay qua các góc 90 độ
+                    int q = ((int)(holdAngle + 45.0f) / 90) % 4;
+                    if (q != lastQuarter) {
+                        lastQuarter = q;
+                        int tmp = props[carriedIdx].w;
+                        props[carriedIdx].w = props[carriedIdx].h;
+                        props[carriedIdx].h = tmp;
+                        sfx3008("pickup", 1250, 15);
                     }
                 }
-                okHoldTicks = 0;
-                stamina = min(100.0f, stamina + 0.5f);
+            } else {
+                lrHoldDir = 0;
             }
 
-            // Khi đang cầm đồ: Bấm/giữ Trái hoặc Phải để Xoay đồ (đổi chiều rộng <-> dài)
-            if (carriedIdx != -1) {
-                if ((check(PrevPress) || check(NextPress)) && rotCooldown == 0) {
-                    int tmp = props[carriedIdx].w;
-                    props[carriedIdx].w = props[carriedIdx].h;
-                    props[carriedIdx].h = tmp;
-                    rotCooldown = 10;
-                    sfx3008("pickup", 1250, 20);
-                }
-            }
+            // Di chuyển nhân vật 4 hướng (khi đang xoay đồ tại chỗ thì tạm đứng yên để căn góc cho chuẩn)
+            bool moving = false;
+            float spd = 4.2f;
+            if (sprintMode && carriedIdx == -1 && stamina > 2.0f) spd = 7.2f;
+            else if (sprintMode && stamina <= 2.0f) sprintMode = false;
 
-            // Di chuyển nhân vật tốc độ cao (4.2 đi thường, 7.0 khi chạy nước rút)
-            float spd = isSprinting ? 7.0f : 4.2f;
             float nx = px, ny = py;
-            if (check(UpPress))    ny -= spd;
-            if (check(DownPress))  ny += spd;
-            if (carriedIdx == -1) {
-                if (check(PrevPress)) nx -= spd;
-                if (check(NextPress)) nx += spd;
+            if (upNow)   { ny -= spd; moving = true; }
+            if (downNow) { ny += spd; moving = true; }
+            if (!isRotatingAround) {
+                if (leftNow)  { nx -= spd; moving = true; }
+                if (rightNow) { nx += spd; moving = true; }
             }
+
+            if (sprintMode && moving) stamina = max(0.0f, stamina - 0.85f);
+            else stamina = min(100.0f, stamina + 0.55f);
+
             nx = constrain(nx, 6, MAP_W - 14);
             ny = constrain(ny, 6, MAP_H - 16);
 
@@ -379,10 +415,9 @@ void scp3008_loop() {
             }
             if (!blocked) { px = nx; py = ny; }
 
-            // Tìm đồ nội thất gần nhất để bật viền sáng (Highlight)
             hoverIdx = -1;
             if (carriedIdx == -1) {
-                float bestDist = 30.0f;
+                float bestDist = 32.0f;
                 for (int i = 0; i < MAX_PROPS; i++) {
                     if (!props[i].active || props[i].kind == 6) continue;
                     float cx = props[i].x + props[i].w / 2.0f;
@@ -390,6 +425,64 @@ void scp3008_loop() {
                     float d = sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
                     if (d < bestDist) { bestDist = d; hoverIdx = i; }
                 }
+            }
+
+            for (int i = 0; i < MAX_SUPS; i++) {
+                if (!sups[i].active) continue;
+                if (boxHit(px, py, 9, 11, sups[i].x, sups[i].y, 9, 7)) {
+                    if (sups[i].kind == 0) { hp = min(100, hp + 40); sfx3008("medkit", 1400, 50); }
+                    else if (sups[i].kind == 1) { hunger = min(100, hunger + 30); hp = min(100, hp + 10); sfx3008("eat", 1200, 40); }
+                    else { stamina = 100.0f; hunger = min(100, hunger + 15); sfx3008("eat", 1300, 30); }
+                    sups[i].active = false;
+                }
+            }
+
+            float eSpd = !isNight ? 0.9f : (isBloodNight ? 3.5f : 2.7f);
+            for (int i = 0; i < MAX_STAFF; i++) {
+                if (!staffs[i].active) continue;
+                float dx = px - staffs[i].x, dy = py - staffs[i].y, dist = sqrt(dx * dx + dy * dy);
+                if (!isNight) {
+                    staffs[i].x = constrain(staffs[i].x + cos(cycleTick * 0.025f + i) * eSpd, 12, MAP_W - 22);
+                    staffs[i].y = constrain(staffs[i].y + sin(cycleTick * 0.025f + i) * eSpd, 12, MAP_H - 22);
+                } else if (dist > 1.0f) {
+                    float ex = staffs[i].x + (dx / dist) * eSpd, ey = staffs[i].y + (dy / dist) * eSpd;
+                    bool hitProp = false;
+                    for (int f = 0; f < MAX_PROPS; f++) {
+                        if (props[f].active && f != carriedIdx && boxHit(ex, ey, 10, 13, props[f].x, props[f].y, props[f].w, props[f].h)) {
+                            hitProp = true;
+                            if (props[f].kind != 6 && --props[f].hp <= 0) { props[f].active = false; sfx3008("hurt", 160, 70); }
+                            break;
+                        }
+                    }
+                    if (!hitProp) { staffs[i].x = ex; staffs[i].y = ey; }
+                    if (dist < 11.0f && cycleTick % 18 == 0) {
+                        hp -= (isBloodNight ? 14 : 8);
+                        sfx3008("hurt", 220, 60);
+                    }
+                }
+            }
+
+            if (hp <= 0) {
+                hp = 0; gState = ST_OVER; sfx3008("gameover", 180, 350);
+                spr.fillSprite(C_BLACK);
+                spr.setTextSize(2); spr.setTextColor(C_RED, C_BLACK);
+                spr.setCursor(tftWidth / 2 - 64, 34); spr.print("BAN DA HY SINH");
+                spr.setTextSize(1); spr.setTextColor(C_WHITE, C_BLACK);
+                spr.setCursor(tftWidth / 2 - 68, 64); spr.printf("Song sot: %d ngay dem", dayNum);
+                spr.setTextColor(C_IKEA_YEL, C_BLACK);
+                spr.setCursor(tftWidth / 2 - 54, 88); spr.print("An OK de choi lai");
+                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
+                continue;
+            }
+            render3008();
+        } else if (gState == ST_OVER) {
+            if (check(SelPress)) { sfx3008("pickup", 950, 40); resetWorld3008(); }
+        }
+        vTaskDelay(pdMS_TO_TICKS(16));
+    }
+    delay(150);
+}
+
             }
 
             // Nhặt Medkit / Thịt viên
