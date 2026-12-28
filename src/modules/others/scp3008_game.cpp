@@ -238,12 +238,21 @@ void scp3008_setup() {
 }
 
 static bool isLeftHeld() {
-    ...
+    if (check(PrevPress)) return true;
+    #if defined(PREV_BTN)
+    if (PREV_BTN >= 0 && digitalRead(PREV_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(39) == LOW);
 }
 
 static bool isRightHeld() {
-    ...
+    if (check(NextPress)) return true;
+    #if defined(NEXT_BTN)
+    if (NEXT_BTN >= 0 && digitalRead(NEXT_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(38) == LOW);
 }
+
 
 void scp3008_loop() {
     static unsigned long lrHoldStart = 0;
