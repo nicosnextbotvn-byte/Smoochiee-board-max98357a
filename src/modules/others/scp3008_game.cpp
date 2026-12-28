@@ -238,6 +238,24 @@ void scp3008_setup() {
 }
 
 void scp3008_loop() {
+// Đọc trực tiếp trạng thái giữ phím vật lý trên Smoochiee Board (Trái: GPIO 39, Phải: GPIO 38)
+static bool isLeftHeld() {
+    if (check(PrevPress)) return true;
+    #if defined(PREV_BTN)
+    if (PREV_BTN >= 0 && digitalRead(PREV_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(39) == LOW);
+}
+
+static bool isRightHeld() {
+    if (check(NextPress)) return true;
+    #if defined(NEXT_BTN)
+    if (NEXT_BTN >= 0 && digitalRead(NEXT_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(38) == LOW);
+}
+
+void scp3008_loop() {
     static unsigned long lrHoldStart = 0;
     static int lrHoldDir = 0;
 
@@ -284,7 +302,10 @@ void scp3008_loop() {
                 }
             }
 
-            bool upNow = check(UpPress), downNow = check(DownPress), leftNow = check(PrevPress), rightNow = check(NextPress);
+            bool upNow = check(UpPress);
+            bool downNow = check(DownPress);
+            bool leftNow = isLeftHeld();
+            bool rightNow = isRightHeld();
             bool isRotatingAround = false;
 
             if (carriedIdx != -1 && (leftNow || rightNow)) {
@@ -303,6 +324,7 @@ void scp3008_loop() {
                     }
                 }
             } else { lrHoldDir = 0; }
+
 
             bool moving = false;
             float spd = (sprintMode && carriedIdx == -1 && stamina > 2.0f) ? 7.2f : 4.2f;
