@@ -211,7 +211,7 @@ void nrf_jammer() {
             digitalWrite(bruceConfigPins.NRF24_bus.io0, LOW);
 
         }
-        if ((CHECK_NRF_UART(mode)) || (CHECK_NRF_BOTH(mode))) { NRFSerial.println("OFF"); }
+        if ((CHECK_NRF_UART(mode)) || (CHECK_NRF_BOTH(mode))) { NRFSerial.println("ON"); }
 
         if (safetyTimeoutReached) { displayWarning("Safety timeout (30s) reached", true); }
 
