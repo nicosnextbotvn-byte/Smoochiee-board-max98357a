@@ -33,7 +33,7 @@
 enum State3008 { ST_START, ST_PLAY, ST_OVER };
 // kind: 0=Ban go, 1=Sofa do, 2=Giuong xanh, 3=Ke sach, 4=Giuong vang, 5=Tu tim/xanh,
 //       6=Cot tru co dinh, 7=Ghe banh cam, 8=Chau cay, 9=Thung go sieu ben, 10=Den dung phat sang, 11=Tivi
-struct Prop { float x, y; int w, h, kind, hp; bool active; };
+struct Prop { float x, y; int w, h, kind, hp, maxHp; bool active; };
 struct Supply { float x, y; int kind; bool active; };
 struct Staff { float x, y; bool active; };
 
