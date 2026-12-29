@@ -143,46 +143,87 @@ static void resetWorld3008() {
     cycleTick = 0; isNight = false; isBloodNight = false; curBgm = "";
 
     int pIdx = 0;
+    // 1. Cột trụ siêu thị đặt đúng giao điểm các khu vực
     for (int gx = 0; gx <= MAP_W; gx += PLOT_SIZE) {
         for (int gy = 0; gy <= MAP_H; gy += PLOT_SIZE) {
-            if (pIdx < MAX_PROPS) props[pIdx++] = {(float)gx - 12, (float)gy - 12, 24, 24, 6, 9999, true};
+            if (pIdx < MAX_PROPS) props[pIdx++] = {(float)gx - 12, (float)gy - 12, 24, 24, 6, 9999, 9999, true};
         }
     }
+
+    // 2. Quy hoạch 12 khu vực (4x3) theo chủ đề cố định, xếp ngay ngắn thẳng hàng
+    const int fixedLayout[12] = {
+        0, 3, 1, 4,   // Hàng trên: Khu Giường | Phòng Khách | Nhà Ăn | Kho Hàng
+        3, 0, 2, 1,   // Hàng giữa: Phòng Khách | Khu Giường | Thư Viện | Nhà Ăn
+        4, 2, 0, 3    // Hàng dưới: Kho Hàng | Thư Viện | Khu Giường | Phòng Khách
+    };
+
     for (int pyIdx = 0; pyIdx < 3; pyIdx++) {
         for (int pxIdx = 0; pxIdx < 4; pxIdx++) {
             int cell = pyIdx * 4 + pxIdx;
-            int theme = random(5);
+            int theme = fixedLayout[cell];
             plotThemes[cell] = theme;
-            int ox = pxIdx * PLOT_SIZE + 22, oy = pyIdx * PLOT_SIZE + 22;
+            int bx = pxIdx * PLOT_SIZE + 16; // Mép trái khu vực (rộng 208px)
+            int by = pyIdx * PLOT_SIZE + 16; // Mép trên khu vực (cao 208px)
 
-            for (int k = 0; k < 6 && pIdx < MAX_PROPS; k++) {
-                int itemKind = 0;
-                if (theme == 0) itemKind = (k % 3 == 0) ? 2 : (k % 3 == 1 ? 4 : 10);      // Bed Display + Đèn đứng
-                else if (theme == 1) itemKind = (k % 2 == 0) ? 0 : 8;                     // Cafeteria + Chậu cây
-                else if (theme == 2) itemKind = (k % 2 == 0) ? 5 : 9;                     // Green&Purple + Thùng gỗ
-                else if (theme == 3) itemKind = (k == 0) ? 1 : (k == 1 ? 7 : (k == 2 ? 11 : 3)); // Living Room + Sofa + Ghế bành + Tivi + Kệ
-                else itemKind = (k % 2 == 0) ? 9 : 10;                                    // Kho hàng + Đèn đứng
+            // Hàm lambda nhỏ để đặt món đồ thẳng hàng vào khu vực
+            auto addNeatProp = [&](int relX, int relY, int w, int h, int kind, int itemHp) {
+                if (pIdx >= MAX_PROPS) return;
+                float fx = bx + relX;
+                float fy = by + relY;
+                // Tránh đè ngay vị trí xuất phát của người chơi ở giữa bản đồ
+                if (abs(fx - px) < 28 && abs(fy - py) < 28) return;
+                props[pIdx++] = {fx, fy, w, h, kind, itemHp, itemHp, true};
+            };
 
-                int w = 20, h = 14, itemHp = 100;
-                if (itemKind == 2 || itemKind == 4) { w = 28; h = 16; }
-                else if (itemKind == 3) { w = 32; h = 12; }
-                else if (itemKind == 7) { w = 14; h = 14; }
-                else if (itemKind == 8) { w = 12; h = 12; }
-                else if (itemKind == 9) { w = 18; h = 18; itemHp = 220; } // Thùng gỗ siêu bền
-                else if (itemKind == 10) { w = 10; h = 10; }
-                else if (itemKind == 11) { w = 16; h = 12; }
-
-                float fx = ox + (k % 3) * 66 + random(0, 14);
-                float fy = oy + (k / 3) * 95 + random(0, 14);
-                if (abs(fx - px) < 45 && abs(fy - py) < 45) continue;
-                props[pIdx++] = {fx, fy, w, h, itemKind, itemHp, true};
+            if (theme == 0) {
+                // KHU GIƯỜNG NGỦ: 2 hàng giường song song ngay ngắn + Đèn phát sáng ở giữa
+                addNeatProp(24,  28, 28, 16, 2, 100); // Giường xanh 1
+                addNeatProp(90,  28, 28, 16, 4, 100); // Giường vàng 1
+                addNeatProp(156, 28, 28, 16, 2, 100); // Giường xanh 2
+                addNeatProp(98,  98, 12, 12, 10, 100); // Đèn đứng trung tâm
+                addNeatProp(24,  156, 28, 16, 4, 100); // Giường vàng 2
+                addNeatProp(90,  156, 28, 16, 2, 100); // Giường xanh 3
+                addNeatProp(156, 156, 28, 16, 4, 100); // Giường vàng 3
+            } else if (theme == 1) {
+                // KHU NHÀ ĂN (CAFETERIA): 4 bàn gỗ thẳng hàng 2x2 + 2 chậu cây trang trí
+                addNeatProp(40,  40, 26, 16, 0, 100); // Bàn gỗ 1
+                addNeatProp(136, 40, 26, 16, 0, 100); // Bàn gỗ 2
+                addNeatProp(96,  96, 14, 14, 8, 100); // Chậu cây giữa
+                addNeatProp(40,  148, 26, 16, 0, 100); // Bàn gỗ 3
+                addNeatProp(136, 148, 26, 16, 0, 100); // Bàn gỗ 4
+            } else if (theme == 2) {
+                // KHU THƯ VIỆN & TỦ: 2 dãy kệ sách & tủ quần áo xếp thẳng tắp
+                addNeatProp(24,  34, 34, 12, 3, 100); // Kệ sách 1
+                addNeatProp(86,  34, 34, 12, 5, 100); // Tủ quần áo 1
+                addNeatProp(148, 34, 34, 12, 3, 100); // Kệ sách 2
+                addNeatProp(24,  154, 34, 12, 5, 100); // Tủ quần áo 2
+                addNeatProp(86,  154, 34, 12, 3, 100); // Kệ sách 3
+                addNeatProp(148, 154, 34, 12, 5, 100); // Tủ quần áo 4
+            } else if (theme == 3) {
+                // KHU PHÒNG KHÁCH: Bộ Sofa đỏ + 2 ghế bành cam hướng về Tivi + Đèn & Cây góc
+                addNeatProp(84,  28, 36, 14, 1, 100); // Sofa đỏ chính
+                addNeatProp(48,  64, 16, 16, 7, 100); // Ghế bành trái
+                addNeatProp(140, 64, 16, 16, 7, 100); // Ghế bành phải
+                addNeatProp(92,  140, 20, 14, 11, 100); // Tivi cổ điển đối diện
+                addNeatProp(24,  160, 14, 14, 8, 100); // Chậu cây góc trái
+                addNeatProp(168, 160, 12, 12, 10, 100); // Đèn đứng góc phải
+            } else {
+                // KHU KHO HÀNG: Xếp 6 thùng gỗ siêu bền ngay ngắn thành 2 hàng
+                addNeatProp(32,  42, 20, 20, 9, 220);
+                addNeatProp(94,  42, 20, 20, 9, 220);
+                addNeatProp(156, 42, 20, 20, 9, 220);
+                addNeatProp(32,  142, 20, 20, 9, 220);
+                addNeatProp(94,  142, 20, 20, 9, 220);
+                addNeatProp(156, 142, 20, 20, 9, 220);
             }
         }
     }
     while (pIdx < MAX_PROPS) props[pIdx++].active = false;
+
     for (int i = 0; i < MAX_SUPS; i++) spawnSupply(i);
     for (int i = 0; i < MAX_STAFF; i++) staffs[i] = {(float)random(40, MAP_W - 40), (float)random(40, MAP_H - 40), (i < 5)};
 }
+
 static void drawPropSpr(const Prop &p, int sx, int sy, bool highlight) {
     if (p.kind == 0) { spr.fillRect(sx, sy, p.w, p.h, C_WOOD); spr.drawRect(sx, sy, p.w, p.h, C_BROWN); }
     else if (p.kind == 1) { spr.fillRect(sx, sy, p.w, p.h, C_RED); spr.fillRect(sx, sy, p.w, 4, C_DARKRED); }
@@ -218,8 +259,21 @@ static void render3008() {
             spr.fillRect(sx, sy, pw, ph, pCol);
             spr.drawRect(sx, sy, pw, ph, isNight ? 0x2104 : C_LIGHTGRAY);
             if (th == 2 && !isNight) spr.fillRect(sx + pw / 2, sy + 1, pw / 2 - 1, ph - 2, 0x3008);
+
+            // In tên khu vực ngay trên mặt sàn để dễ định hướng
+            if (!isNight) {
+                const char* zoneName = (th == 0) ? "KHU GIUONG" :
+                                       (th == 1) ? "KHU NHA AN" :
+                                       (th == 2) ? "THU VIEN & TU" :
+                                       (th == 3) ? "PHONG KHACH" : "KHO HANG";
+                spr.setTextSize(1);
+                spr.setTextColor(C_LIGHTGRAY, pCol);
+                spr.setCursor(sx + 6, sy + 6);
+                spr.print(zoneName);
+            }
         }
     }
+
 
     if (isNight) {
         // Vòng sáng đèn pin quanh người chơi
