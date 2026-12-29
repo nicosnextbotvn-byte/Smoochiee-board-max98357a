@@ -487,7 +487,7 @@ void scp3008_loop() {
                 }
             } else {
                 bool moving = false;
-                float spd = (sprintMode && carriedIdx == -1 && stamina > 2.0f) ? 7.2f : 4.2f;
+                float spd = (sprintMode && carriedIdx == -1 && stamina > 2.0f) ? 5.8f : 2.6f;
                 if (sprintMode && stamina <= 2.0f) sprintMode = false;
 
                 float nx = px, ny = py;
@@ -530,7 +530,7 @@ void scp3008_loop() {
                 }
             }
 
-            float eSpd = !isNight ? 0.9f : (isBloodNight ? 3.5f : 2.7f);
+            float eSpd = !isNight ? 0.8f : (isBloodNight ? 3.8f : 3.0f);
             for (int i = 0; i < MAX_STAFF; i++) {
                 if (!staffs[i].active) continue;
                 float dx = px - staffs[i].x, dy = py - staffs[i].y, dist = sqrt(dx * dx + dy * dy);
