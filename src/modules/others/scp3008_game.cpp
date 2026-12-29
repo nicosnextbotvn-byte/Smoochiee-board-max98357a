@@ -78,14 +78,13 @@ static bool isRightHeld() {
 }
 
 static bool isEscHeldPhysical() {
-    if (check(EscPress)) return true;
     #if defined(ESC_BTN)
-    if (ESC_BTN >= 0 && digitalRead(ESC_BTN) == LOW) return true;
+    if (ESC_BTN > 0 && digitalRead(ESC_BTN) == LOW) return true;
     #endif
     #if defined(BACK_BTN)
-    if (BACK_BTN >= 0 && digitalRead(BACK_BTN) == LOW) return true;
+    if (BACK_BTN > 0 && digitalRead(BACK_BTN) == LOW) return true;
     #endif
-    return (digitalRead(0) == LOW);
+    return false;
 }
 
 static void sfx3008(const char *name, unsigned int freq, unsigned long dur) {
@@ -313,185 +312,43 @@ void scp3008_setup() {
 
 void scp3008_loop() {
     static unsigned long escPressStart = 0;
-    static bool escWasDown = false;
+    static unsigned long lastEscSeen = 0;
+    static bool escHolding = false;
 
     while (true) {
-        bool escNow = isEscHeldPhysical();
         unsigned long now = millis();
+        bool escEvent = check(EscPress);
+        bool escPin = isEscHeldPhysical();
 
-        if (escNow && !escWasDown) {
-            escPressStart = now;
-            escHoldProgress = 1;
-        } else if (escNow && escWasDown) {
-            unsigned long heldMs = now - escPressStart;
-            escHoldProgress = min(100, (int)((heldMs * 100) / 3000));
-            if (heldMs >= 3000) {
-                escHoldProgress = 0;
-                stopAudioPlayback();
-                returnToMenu = true;
-                break;
+        if (escEvent || escPin) {
+            if (!escHolding) {
+                escHolding = true;
+                escPressStart = now;
             }
-        } else if (!escNow && escWasDown) {
-            if (escHoldProgress > 0 && escHoldProgress < 100) {
+            lastEscSeen = now;
+        }
+
+        if (escHolding) {
+            // Nếu chân vật lý đã nhả HOẶC quá 260ms không có nhịp giữ phím từ Bruce -> Người chơi đã nhả nút ESC
+            bool released = (!escPin && (now - lastEscSeen > 260));
+            if (released) {
+                // Nhả trước 3 giây -> Chỉ là bấm nhanh 1 lần ESC để Bật/Tắt Xoay đồ
                 if (gState == ST_PLAY && carriedIdx != -1) {
                     rotateMode = !rotateMode;
                     sfx3008("pickup", rotateMode ? 1350 : 900, 30);
                 }
-            }
-            escHoldProgress = 0;
-        }
-        escWasDown = escNow;
-
-        if (gState == ST_START) {
-            if (check(SelPress)) { sfx3008("pickup", 950, 40); resetWorld3008(); }
-            else if (escHoldProgress > 0) {
-                int barW = tftWidth - 40;
-                spr.fillRect(18, 22, barW + 4, 18, C_BLACK);
-                spr.drawRect(18, 22, barW + 4, 18, C_RED);
-                spr.fillRect(20, 24, (barW * escHoldProgress) / 100, 14, C_RED);
-                spr.setTextColor(C_WHITE); spr.setCursor(28, 27);
-                spr.printf("GIU ESC 3s DE THOAT (%d%%)", escHoldProgress);
-                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
-            }
-        } else if (gState == ST_PLAY) {
-            bgm3008();
-
-            if (++cycleTick >= HALF_DAY) {
-                cycleTick = 0; isNight = !isNight;
-                if (isNight) {
-                    isBloodNight = (dayNum % 3 == 0);
-                    sfx3008(isBloodNight ? "blood_night" : "night_alarm", 260, 160);
-                    int activeStaff = min(MAX_STAFF, 4 + dayNum);
-                    for (int i = 0; i < activeStaff; i++) if (!staffs[i].active) {
-                        staffs[i] = {(float)random(30, MAP_W - 30), (float)random(30, MAP_H - 30), true};
-                    }
-                } else {
-                    dayNum++; isBloodNight = false;
-                    for (int i = 0; i < MAX_SUPS; i++) if (!sups[i].active) spawnSupply(i);
-                }
-            }
-            if (cycleTick % 160 == 0) { if (hunger > 0) hunger--; else hp -= 2; }
-            if (check(SelPress)) {
-                if (carriedIdx != -1) {
-                    float rad = holdAngle * 3.14159f / 180.0f;
-                    float radius = 16.0f + max(props[carriedIdx].w, props[carriedIdx].h) / 2.0f;
-                    float wx = px + 4 + cos(rad) * radius - props[carriedIdx].w / 2.0f;
-                    float wy = py + 5 + sin(rad) * radius - props[carriedIdx].h / 2.0f;
-                    props[carriedIdx].x = constrain(wx, 8, MAP_W - props[carriedIdx].w - 8);
-                    props[carriedIdx].y = constrain(wy, 8, MAP_H - props[carriedIdx].h - 8);
-                    carriedIdx = -1; rotateMode = false;
-                    sfx3008("place", 700, 50);
-                } else if (hoverIdx != -1) {
-                    carriedIdx = hoverIdx; hoverIdx = -1;
-                    holdAngle = 270.0f; lastQuarter = 3;
-                    sprintMode = false; rotateMode = false;
-                    sfx3008("pickup", 1050, 35);
-                } else {
-                    sprintMode = !sprintMode;
-                    sfx3008("pickup", sprintMode ? 1400 : 800, 25);
-                }
-            }
-
-            bool upNow = check(UpPress), downNow = check(DownPress);
-            bool leftNow = isLeftHeld(), rightNow = isRightHeld();
-
-            if (carriedIdx != -1 && rotateMode) {
-                int dir = leftNow ? -1 : (rightNow ? 1 : 0);
-                if (dir != 0) {
-                    holdAngle += dir * 3.5f;
-                    if (holdAngle >= 360.0f) holdAngle -= 360.0f;
-                    if (holdAngle < 0.0f) holdAngle += 360.0f;
-                    int q = ((int)(holdAngle + 45.0f) / 90) % 4;
-                    if (q != lastQuarter) {
-                        lastQuarter = q;
-                        int tmp = props[carriedIdx].w; props[carriedIdx].w = props[carriedIdx].h; props[carriedIdx].h = tmp;
-                        sfx3008("pickup", 1250, 15);
-                    }
-                }
+                escHolding = false;
+                escHoldProgress = 0;
             } else {
-                bool moving = false;
-                float spd = (sprintMode && carriedIdx == -1 && stamina > 2.0f) ? 7.2f : 4.2f;
-                if (sprintMode && stamina <= 2.0f) sprintMode = false;
-
-                float nx = px, ny = py;
-                if (upNow)    { ny -= spd; moving = true; }
-                if (downNow)  { ny += spd; moving = true; }
-                if (leftNow)  { nx -= spd; moving = true; }
-                if (rightNow) { nx += spd; moving = true; }
-
-                if (sprintMode && moving) stamina = max(0.0f, stamina - 0.85f);
-                else stamina = min(100.0f, stamina + 0.55f);
-
-                nx = constrain(nx, 6, MAP_W - 14);
-                ny = constrain(ny, 6, MAP_H - 16);
-
-                bool blocked = false;
-                for (int i = 0; i < MAX_PROPS; i++) {
-                    if (props[i].active && i != carriedIdx && boxHit(nx, ny, 9, 11, props[i].x, props[i].y, props[i].w, props[i].h)) { blocked = true; break; }
-                }
-                if (!blocked) { px = nx; py = ny; }
-            }
-
-            hoverIdx = -1;
-            if (carriedIdx == -1) {
-                float bestDist = 32.0f;
-                for (int i = 0; i < MAX_PROPS; i++) {
-                    if (!props[i].active || props[i].kind == 6) continue;
-                    float cx = props[i].x + props[i].w / 2.0f, cy = props[i].y + props[i].h / 2.0f;
-                    float d = sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
-                    if (d < bestDist) { bestDist = d; hoverIdx = i; }
+                // Đang giữ nút ESC -> Tính phần trăm thanh thoát 3 giây
+                unsigned long heldMs = now - escPressStart;
+                escHoldProgress = min(100, (int)((heldMs * 100) / 3000));
+                if (heldMs >= 3000) {
+                    escHolding = false;
+                    escHoldProgress = 0;
+                    stopAudioPlayback();
+                    returnToMenu = true;
+                    break;
                 }
             }
-
-            for (int i = 0; i < MAX_SUPS; i++) {
-                if (!sups[i].active) continue;
-                if (boxHit(px, py, 9, 11, sups[i].x, sups[i].y, 9, 7)) {
-                    if (sups[i].kind == 0) { hp = min(100, hp + 40); sfx3008("medkit", 1400, 50); }
-                    else if (sups[i].kind == 1) { hunger = min(100, hunger + 30); hp = min(100, hp + 10); sfx3008("eat", 1200, 40); }
-                    else { stamina = 100.0f; hunger = min(100, hunger + 15); sfx3008("eat", 1300, 30); }
-                    sups[i].active = false;
-                }
-            }
-
-            float eSpd = !isNight ? 0.9f : (isBloodNight ? 3.5f : 2.7f);
-            for (int i = 0; i < MAX_STAFF; i++) {
-                if (!staffs[i].active) continue;
-                float dx = px - staffs[i].x, dy = py - staffs[i].y, dist = sqrt(dx * dx + dy * dy);
-                if (!isNight) {
-                    staffs[i].x = constrain(staffs[i].x + cos(cycleTick * 0.025f + i) * eSpd, 12, MAP_W - 22);
-                    staffs[i].y = constrain(staffs[i].y + sin(cycleTick * 0.025f + i) * eSpd, 12, MAP_H - 22);
-                } else if (dist > 1.0f) {
-                    float ex = staffs[i].x + (dx / dist) * eSpd, ey = staffs[i].y + (dy / dist) * eSpd;
-                    bool hitProp = false;
-                    for (int f = 0; f < MAX_PROPS; f++) {
-                        if (props[f].active && f != carriedIdx && boxHit(ex, ey, 10, 13, props[f].x, props[f].y, props[f].w, props[f].h)) {
-                            hitProp = true;
-                            if (props[f].kind != 6 && --props[f].hp <= 0) { props[f].active = false; sfx3008("hurt", 160, 70); }
-                            break;
-                        }
-                    }
-                    if (!hitProp) { staffs[i].x = ex; staffs[i].y = ey; }
-                    if (dist < 11.0f && cycleTick % 18 == 0) { hp -= (isBloodNight ? 14 : 8); sfx3008("hurt", 220, 60); }
-                }
-            }
-
-            if (hp <= 0) {
-                hp = 0; gState = ST_OVER; sfx3008("gameover", 180, 350);
-                spr.fillSprite(C_BLACK);
-                spr.setTextSize(2); spr.setTextColor(C_RED, C_BLACK);
-                spr.setCursor(tftWidth / 2 - 64, 34); spr.print("BAN DA HY SINH");
-                spr.setTextSize(1); spr.setTextColor(C_WHITE, C_BLACK);
-                spr.setCursor(tftWidth / 2 - 68, 64); spr.printf("Song sot: %d ngay dem", dayNum);
-                spr.setTextColor(C_IKEA_YEL, C_BLACK);
-                spr.setCursor(tftWidth / 2 - 54, 88); spr.print("An OK de choi lai");
-                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
-                continue;
-            }
-            render3008();
-        } else if (gState == ST_OVER) {
-            if (check(SelPress)) { sfx3008("pickup", 950, 40); resetWorld3008(); }
         }
-        vTaskDelay(pdMS_TO_TICKS(16));
-    }
-    delay(150);
-}
