@@ -10,6 +10,7 @@
 #define C_RED        0xF800
 #define C_DARKRED    0x6000
 #define C_GREEN      0x07E0
+#define C_DARKGREEN  0x03E0
 #define C_BLUE       0x001F
 #define C_CYAN       0x07FF
 #define C_IKEA_BLUE  0x0295
@@ -25,11 +26,13 @@
 #define MAP_W 960
 #define MAP_H 720
 #define PLOT_SIZE 240
-#define MAX_PROPS   64
-#define MAX_SUPS    24
+#define MAX_PROPS   96
+#define MAX_SUPS    28
 #define MAX_STAFF   10
 
 enum State3008 { ST_START, ST_PLAY, ST_OVER };
+// kind: 0=Ban go, 1=Sofa do, 2=Giuong xanh, 3=Ke sach, 4=Giuong vang, 5=Tu tim/xanh,
+//       6=Cot tru co dinh, 7=Ghe banh cam, 8=Chau cay, 9=Thung go sieu ben, 10=Den dung phat sang, 11=Tivi
 struct Prop { float x, y; int w, h, kind, hp; bool active; };
 struct Supply { float x, y; int kind; bool active; };
 struct Staff { float x, y; bool active; };
@@ -45,6 +48,8 @@ static int hoverIdx = -1, carriedIdx = -1;
 static float holdAngle = 270.0f;
 static int lastQuarter = 3;
 static bool sprintMode = false;
+static bool rotateMode = false;
+static int escHoldProgress = 0; // 0 -> 100% khi giữ ESC 3 giây
 
 static int cycleTick = 0;
 static const int HALF_DAY = 1600;
@@ -55,6 +60,33 @@ static int plotThemes[12];
 static Prop props[MAX_PROPS];
 static Supply sups[MAX_SUPS];
 static Staff staffs[MAX_STAFF];
+
+static bool isLeftHeld() {
+    if (check(PrevPress)) return true;
+    #if defined(PREV_BTN)
+    if (PREV_BTN >= 0 && digitalRead(PREV_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(39) == LOW);
+}
+
+static bool isRightHeld() {
+    if (check(NextPress)) return true;
+    #if defined(NEXT_BTN)
+    if (NEXT_BTN >= 0 && digitalRead(NEXT_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(38) == LOW);
+}
+
+static bool isEscHeldPhysical() {
+    if (check(EscPress)) return true;
+    #if defined(ESC_BTN)
+    if (ESC_BTN >= 0 && digitalRead(ESC_BTN) == LOW) return true;
+    #endif
+    #if defined(BACK_BTN)
+    if (BACK_BTN >= 0 && digitalRead(BACK_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(0) == LOW);
+}
 
 static void sfx3008(const char *name, unsigned int freq, unsigned long dur) {
     if (!bruceConfig.soundEnabled) return;
@@ -92,7 +124,8 @@ static void resetWorld3008() {
     gState = ST_PLAY;
     px = MAP_W / 2 + 20; py = MAP_H / 2 + 20;
     hp = 100; hunger = 100; stamina = 100.0f; dayNum = 1;
-    hoverIdx = -1; carriedIdx = -1; holdAngle = 270.0f; lastQuarter = 3; sprintMode = false;
+    hoverIdx = -1; carriedIdx = -1; holdAngle = 270.0f; lastQuarter = 3;
+    sprintMode = false; rotateMode = false; escHoldProgress = 0;
     cycleTick = 0; isNight = false; isBloodNight = false; curBgm = "";
 
     int pIdx = 0;
@@ -106,15 +139,29 @@ static void resetWorld3008() {
             int cell = pyIdx * 4 + pxIdx;
             int theme = random(5);
             plotThemes[cell] = theme;
-            int ox = pxIdx * PLOT_SIZE + 28, oy = pyIdx * PLOT_SIZE + 28;
-            for (int k = 0; k < 4 && pIdx < MAX_PROPS; k++) {
-                int itemKind = (theme == 0) ? (k % 2 == 0 ? 2 : 4) : (theme == 1) ? 0 : (theme == 2) ? 5 : (theme == 3) ? (k % 2 == 0 ? 1 : 3) : 0;
-                int w = (itemKind == 2 || itemKind == 4) ? 28 : (itemKind == 3 ? 32 : 22);
-                int h = (itemKind == 2 || itemKind == 4) ? 16 : (itemKind == 3 ? 12 : 14);
-                float fx = ox + (k % 2) * 95 + random(0, 20);
-                float fy = oy + (k / 2) * 85 + random(0, 20);
+            int ox = pxIdx * PLOT_SIZE + 22, oy = pyIdx * PLOT_SIZE + 22;
+
+            for (int k = 0; k < 6 && pIdx < MAX_PROPS; k++) {
+                int itemKind = 0;
+                if (theme == 0) itemKind = (k % 3 == 0) ? 2 : (k % 3 == 1 ? 4 : 10);      // Bed Display + Đèn đứng
+                else if (theme == 1) itemKind = (k % 2 == 0) ? 0 : 8;                     // Cafeteria + Chậu cây
+                else if (theme == 2) itemKind = (k % 2 == 0) ? 5 : 9;                     // Green&Purple + Thùng gỗ
+                else if (theme == 3) itemKind = (k == 0) ? 1 : (k == 1 ? 7 : (k == 2 ? 11 : 3)); // Living Room + Sofa + Ghế bành + Tivi + Kệ
+                else itemKind = (k % 2 == 0) ? 9 : 10;                                    // Kho hàng + Đèn đứng
+
+                int w = 20, h = 14, itemHp = 100;
+                if (itemKind == 2 || itemKind == 4) { w = 28; h = 16; }
+                else if (itemKind == 3) { w = 32; h = 12; }
+                else if (itemKind == 7) { w = 14; h = 14; }
+                else if (itemKind == 8) { w = 12; h = 12; }
+                else if (itemKind == 9) { w = 18; h = 18; itemHp = 220; } // Thùng gỗ siêu bền
+                else if (itemKind == 10) { w = 10; h = 10; }
+                else if (itemKind == 11) { w = 16; h = 12; }
+
+                float fx = ox + (k % 3) * 66 + random(0, 14);
+                float fy = oy + (k / 3) * 95 + random(0, 14);
                 if (abs(fx - px) < 45 && abs(fy - py) < 45) continue;
-                props[pIdx++] = {fx, fy, w, h, itemKind, 100, true};
+                props[pIdx++] = {fx, fy, w, h, itemKind, itemHp, true};
             }
         }
     }
@@ -129,7 +176,13 @@ static void drawPropSpr(const Prop &p, int sx, int sy, bool highlight) {
     else if (p.kind == 3) { spr.fillRect(sx, sy, p.w, p.h, C_BROWN); spr.drawFastHLine(sx + 1, sy + p.h / 2, p.w - 2, C_IKEA_YEL); }
     else if (p.kind == 4) { spr.fillRect(sx, sy, p.w, p.h, C_ORANGE); spr.fillRect(sx + 2, sy + 2, 6, p.h - 4, C_WHITE); }
     else if (p.kind == 5) { spr.fillRect(sx, sy, p.w, p.h, C_PURPLE); spr.drawRect(sx, sy, p.w, p.h, C_GREEN); }
-    else { spr.fillRect(sx, sy, p.w, p.h, C_LIGHTGRAY); spr.drawRect(sx, sy, p.w, p.h, C_IKEA_BLUE); }
+    else if (p.kind == 6) { spr.fillRect(sx, sy, p.w, p.h, C_LIGHTGRAY); spr.drawRect(sx, sy, p.w, p.h, C_IKEA_BLUE); }
+    else if (p.kind == 7) { spr.fillRect(sx, sy, p.w, p.h, C_ORANGE); spr.drawRect(sx, sy, p.w, p.h, C_RED); }
+    else if (p.kind == 8) { spr.fillRect(sx + 2, sy + 2, p.w - 4, p.h - 4, C_BROWN); spr.fillCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2 - 1, C_GREEN); }
+    else if (p.kind == 9) { spr.fillRect(sx, sy, p.w, p.h, C_WOOD); spr.drawRect(sx, sy, p.w, p.h, C_IKEA_YEL); spr.drawLine(sx, sy, sx + p.w - 1, sy + p.h - 1, C_BROWN); }
+    else if (p.kind == 10) { spr.fillCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2, C_IKEA_YEL); spr.drawCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2, C_WHITE); }
+    else if (p.kind == 11) { spr.fillRect(sx, sy, p.w, p.h, C_GRAY); spr.fillRect(sx + 2, sy + 2, p.w - 6, p.h - 4, C_CYAN); }
+
     if (highlight) { spr.drawRect(sx - 2, sy - 2, p.w + 4, p.h + 4, C_WHITE); spr.drawRect(sx - 1, sy - 1, p.w + 2, p.h + 2, C_IKEA_YEL); }
 }
 
@@ -155,9 +208,19 @@ static void render3008() {
     }
 
     if (isNight) {
+        // Vòng sáng đèn pin quanh người chơi
         spr.fillCircle(psx + 4, psy + 5, 62, isBloodNight ? 0x3800 : 0x2942);
         spr.fillCircle(psx + 4, psy + 5, 36, isBloodNight ? 0x5000 : 0x4204);
         spr.drawCircle(psx + 4, psy + 5, 62, isBloodNight ? C_RED : C_IKEA_YEL);
+        // Các cây đèn đứng (kind == 10) cũng tự phát sáng ban đêm!
+        for (int i = 0; i < MAX_PROPS; i++) {
+            if (props[i].active && props[i].kind == 10 && i != carriedIdx) {
+                int lx = (int)props[i].x - camX + 5, ly = (int)props[i].y - camY + 19;
+                if (lx > -45 && lx < tftWidth + 45 && ly > -30 && ly < tftHeight + 30) {
+                    spr.fillCircle(lx, ly, 42, 0x2942);
+                }
+            }
+        }
     }
 
     for (int i = 0; i < MAX_SUPS; i++) {
@@ -211,11 +274,22 @@ static void render3008() {
     spr.setTextColor(sprintMode ? C_CYAN : C_GREEN, hudCol);
     spr.setCursor(tftWidth - 48, 3); spr.printf("CHAY:%d", (int)stamina);
 
+    // Hiển thị thanh tiến trình thoát game khi ấn giữ ESC 3 giây
+    if (escHoldProgress > 0) {
+        int barW = tftWidth - 40;
+        spr.fillRect(18, 22, barW + 4, 18, C_BLACK);
+        spr.drawRect(18, 22, barW + 4, 18, C_RED);
+        spr.fillRect(20, 24, (barW * escHoldProgress) / 100, 14, C_RED);
+        spr.setTextColor(C_WHITE);
+        spr.setCursor(28, 27);
+        spr.printf("GIU ESC 3s DE THOAT (%d%%)", escHoldProgress);
+    }
+
     spr.fillRect(0, tftHeight - 10, tftWidth, 10, C_BLACK);
-    spr.setTextColor(C_LIGHTGRAY, C_BLACK); spr.setCursor(4, tftHeight - 9);
-    if (carriedIdx != -1) spr.print("Giu TRAI/PHAI 1s:Xoay | OK:Dat xuong");
+    spr.setTextColor(rotateMode ? C_IKEA_YEL : C_LIGHTGRAY, C_BLACK); spr.setCursor(4, tftHeight - 9);
+    if (carriedIdx != -1) spr.print(rotateMode ? "[XOAY DO] TRAI/PHAI:Xoay | ESC:Di chuyen" : "ESC(1 lan):Xoay do | OK:Dat xuong");
     else if (hoverIdx != -1) spr.print("Nhan OK de CAM mon do nay len!");
-    else spr.print(sprintMode ? "DANG CHAY NHANH (OK de tat)" : "OK:Bat/Tat Chay nhanh (Sprint)");
+    else spr.print(sprintMode ? "DANG CHAY NHANH (OK de tat)" : "OK:Chay nhanh | Giu ESC 3s:Thoat");
 
     tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
 }
@@ -228,41 +302,57 @@ void scp3008_setup() {
     spr.setCursor(tftWidth / 2 - 48, 11); spr.print("SCP-3008");
     spr.setTextSize(1); spr.setTextColor(C_WHITE, C_IKEA_BLUE);
     spr.setCursor(10, 38); spr.print("- Den gan do vat (vien sang) -> OK: Cam");
-    spr.setCursor(10, 50); spr.print("- Giu TRAI/PHAI 1s: Xoay quanh nguoi");
+    spr.setCursor(10, 50); spr.print("- Bam 1 lan ESC: Bat/Tat Xoay do");
     spr.setCursor(10, 62); spr.print("- Tay khong + OK: Bat/Tat Chay nhanh");
-    spr.setCursor(10, 74); spr.print("- Nhan vien 3008-2 san duoi vao BAN DEM");
+    spr.setCursor(10, 74); spr.print("- An giu ESC 3 giay de thoat game");
     spr.setTextColor(C_IKEA_YEL, C_IKEA_BLUE);
     spr.setCursor(28, tftHeight - 16); spr.print("An OK de vao sieu thi");
     tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
     scp3008_loop();
 }
 
-static bool isLeftHeld() {
-    if (check(PrevPress)) return true;
-    #if defined(PREV_BTN)
-    if (PREV_BTN >= 0 && digitalRead(PREV_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(39) == LOW);
-}
-
-static bool isRightHeld() {
-    if (check(NextPress)) return true;
-    #if defined(NEXT_BTN)
-    if (NEXT_BTN >= 0 && digitalRead(NEXT_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(38) == LOW);
-}
-
-
 void scp3008_loop() {
-    static unsigned long lrHoldStart = 0;
-
-    static int lrHoldDir = 0;
+    static unsigned long escPressStart = 0;
+    static bool escWasDown = false;
 
     while (true) {
-        if (check(EscPress)) { stopAudioPlayback(); returnToMenu = true; break; }
+        bool escNow = isEscHeldPhysical();
+        unsigned long now = millis();
+
+        if (escNow && !escWasDown) {
+            escPressStart = now;
+            escHoldProgress = 1;
+        } else if (escNow && escWasDown) {
+            unsigned long heldMs = now - escPressStart;
+            escHoldProgress = min(100, (int)((heldMs * 100) / 3000));
+            if (heldMs >= 3000) {
+                escHoldProgress = 0;
+                stopAudioPlayback();
+                returnToMenu = true;
+                break;
+            }
+        } else if (!escNow && escWasDown) {
+            if (escHoldProgress > 0 && escHoldProgress < 100) {
+                if (gState == ST_PLAY && carriedIdx != -1) {
+                    rotateMode = !rotateMode;
+                    sfx3008("pickup", rotateMode ? 1350 : 900, 30);
+                }
+            }
+            escHoldProgress = 0;
+        }
+        escWasDown = escNow;
+
         if (gState == ST_START) {
             if (check(SelPress)) { sfx3008("pickup", 950, 40); resetWorld3008(); }
+            else if (escHoldProgress > 0) {
+                int barW = tftWidth - 40;
+                spr.fillRect(18, 22, barW + 4, 18, C_BLACK);
+                spr.drawRect(18, 22, barW + 4, 18, C_RED);
+                spr.fillRect(20, 24, (barW * escHoldProgress) / 100, 14, C_RED);
+                spr.setTextColor(C_WHITE); spr.setCursor(28, 27);
+                spr.printf("GIU ESC 3s DE THOAT (%d%%)", escHoldProgress);
+                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
+            }
         } else if (gState == ST_PLAY) {
             bgm3008();
 
@@ -281,7 +371,6 @@ void scp3008_loop() {
                 }
             }
             if (cycleTick % 160 == 0) { if (hunger > 0) hunger--; else hp -= 2; }
-
             if (check(SelPress)) {
                 if (carriedIdx != -1) {
                     float rad = holdAngle * 3.14159f / 180.0f;
@@ -290,11 +379,12 @@ void scp3008_loop() {
                     float wy = py + 5 + sin(rad) * radius - props[carriedIdx].h / 2.0f;
                     props[carriedIdx].x = constrain(wx, 8, MAP_W - props[carriedIdx].w - 8);
                     props[carriedIdx].y = constrain(wy, 8, MAP_H - props[carriedIdx].h - 8);
-                    carriedIdx = -1; lrHoldDir = 0;
+                    carriedIdx = -1; rotateMode = false;
                     sfx3008("place", 700, 50);
                 } else if (hoverIdx != -1) {
                     carriedIdx = hoverIdx; hoverIdx = -1;
-                    holdAngle = 270.0f; lastQuarter = 3; sprintMode = false;
+                    holdAngle = 270.0f; lastQuarter = 3;
+                    sprintMode = false; rotateMode = false;
                     sfx3008("pickup", 1050, 35);
                 } else {
                     sprintMode = !sprintMode;
@@ -302,18 +392,13 @@ void scp3008_loop() {
                 }
             }
 
-            bool upNow = check(UpPress);
-            bool downNow = check(DownPress);
-            bool leftNow = isLeftHeld();
-            bool rightNow = isRightHeld();
-            bool isRotatingAround = false;
+            bool upNow = check(UpPress), downNow = check(DownPress);
+            bool leftNow = isLeftHeld(), rightNow = isRightHeld();
 
-            if (carriedIdx != -1 && (leftNow || rightNow)) {
-                int curDir = leftNow ? -1 : 1;
-                if (lrHoldDir != curDir) { lrHoldDir = curDir; lrHoldStart = millis(); }
-                else if (millis() - lrHoldStart >= 1000) {
-                    isRotatingAround = true;
-                    holdAngle += curDir * 3.0f;
+            if (carriedIdx != -1 && rotateMode) {
+                int dir = leftNow ? -1 : (rightNow ? 1 : 0);
+                if (dir != 0) {
+                    holdAngle += dir * 3.5f;
                     if (holdAngle >= 360.0f) holdAngle -= 360.0f;
                     if (holdAngle < 0.0f) holdAngle += 360.0f;
                     int q = ((int)(holdAngle + 45.0f) / 90) % 4;
@@ -323,31 +408,29 @@ void scp3008_loop() {
                         sfx3008("pickup", 1250, 15);
                     }
                 }
-            } else { lrHoldDir = 0; }
+            } else {
+                bool moving = false;
+                float spd = (sprintMode && carriedIdx == -1 && stamina > 2.0f) ? 7.2f : 4.2f;
+                if (sprintMode && stamina <= 2.0f) sprintMode = false;
 
-
-            bool moving = false;
-            float spd = (sprintMode && carriedIdx == -1 && stamina > 2.0f) ? 7.2f : 4.2f;
-            if (sprintMode && stamina <= 2.0f) sprintMode = false;
-
-            float nx = px, ny = py;
-            if (upNow) { ny -= spd; moving = true; }
-            if (downNow) { ny += spd; moving = true; }
-            if (!isRotatingAround) {
-                if (leftNow) { nx -= spd; moving = true; }
+                float nx = px, ny = py;
+                if (upNow)    { ny -= spd; moving = true; }
+                if (downNow)  { ny += spd; moving = true; }
+                if (leftNow)  { nx -= spd; moving = true; }
                 if (rightNow) { nx += spd; moving = true; }
-            }
-            if (sprintMode && moving) stamina = max(0.0f, stamina - 0.85f);
-            else stamina = min(100.0f, stamina + 0.55f);
 
-            nx = constrain(nx, 6, MAP_W - 14);
-            ny = constrain(ny, 6, MAP_H - 16);
+                if (sprintMode && moving) stamina = max(0.0f, stamina - 0.85f);
+                else stamina = min(100.0f, stamina + 0.55f);
 
-            bool blocked = false;
-            for (int i = 0; i < MAX_PROPS; i++) {
-                if (props[i].active && i != carriedIdx && boxHit(nx, ny, 9, 11, props[i].x, props[i].y, props[i].w, props[i].h)) { blocked = true; break; }
+                nx = constrain(nx, 6, MAP_W - 14);
+                ny = constrain(ny, 6, MAP_H - 16);
+
+                bool blocked = false;
+                for (int i = 0; i < MAX_PROPS; i++) {
+                    if (props[i].active && i != carriedIdx && boxHit(nx, ny, 9, 11, props[i].x, props[i].y, props[i].w, props[i].h)) { blocked = true; break; }
+                }
+                if (!blocked) { px = nx; py = ny; }
             }
-            if (!blocked) { px = nx; py = ny; }
 
             hoverIdx = -1;
             if (carriedIdx == -1) {
