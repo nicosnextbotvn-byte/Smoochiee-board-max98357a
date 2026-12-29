@@ -76,6 +76,21 @@ static bool isRightHeld() {
     #endif
     return (digitalRead(38) == LOW);
 }
+static bool isUpHeld() {
+    if (check(UpPress)) return true;
+    #if defined(UP_BTN)
+    if (UP_BTN >= 0 && digitalRead(UP_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(41) == LOW);
+}
+
+static bool isDownHeld() {
+    if (check(DownPress)) return true;
+    #if defined(DOWN_BTN)
+    if (DOWN_BTN >= 0 && digitalRead(DOWN_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(40) == LOW);
+}
 
 static bool isEscHeldPhysical() {
     #if defined(ESC_BTN)
@@ -400,7 +415,7 @@ void scp3008_loop() {
                 }
             }
 
-            bool upNow = check(UpPress), downNow = check(DownPress);
+            bool upNow = isUpHeld(), downNow = isDownHeld();
             bool leftNow = isLeftHeld(), rightNow = isRightHeld();
 
             if (carriedIdx != -1 && rotateMode) {
