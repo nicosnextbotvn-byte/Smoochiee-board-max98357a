@@ -89,7 +89,8 @@ static uint16_t shadeCol(uint16_t col, float d, bool dark) {
     return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
 
-static void drawNextbotSprite(int type, int x0, int y0, int w, int h) {
+static void drawBot(int type, int x0, int y0, int w, int h) {
+
     if (w < 3 || h < 3) return;
     if (type == 0) { // OBUNGA
         spr.fillRect(x0, y0, w, h, 0x18E3); spr.drawRect(x0, y0, w, h, NB_DARKRED);
@@ -122,7 +123,8 @@ static void drawNextbotSprite(int type, int x0, int y0, int w, int h) {
     }
 }
 
-static void resetNextbotGame() {
+static void resetNb() {
+
     nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
     jumpZ = 0.0f; jumpVel = 0.0f; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0; inSafeZone = false;
     bots[0] = {20.5f, 20.5f, 0, 0.044f, true};
