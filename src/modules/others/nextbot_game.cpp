@@ -64,13 +64,11 @@ static unsigned long landTime = 0, startTime = 0, pauseStart = 0, totalPaused = 
 static Nextbot bots[MAX_BOTS];
 static float zBuffer[320];
 
-static bool btnRead(ButtonMask b, int pin) { return check(b) || (pin >= 0 && digitalRead(pin) == LOW); }
-static bool nbLeft()  { return btnRead(PrevPress, 39); }
-static bool nbRight() { return btnRead(NextPress, 38); }
-static bool nbUp()    { return btnRead(UpPress, 41); }
-static bool nbDown()  { return btnRead(DownPress, 40); }
-static bool nbOk()    { return btnRead(SelPress, 0); }
-static bool nbEsc()   {
+static bool nbLeft()  { return check(PrevPress) || (digitalRead(39) == LOW); }
+static bool nbRight() { return check(NextPress) || (digitalRead(38) == LOW); }
+static bool nbUp()    { return check(UpPress)   || (digitalRead(41) == LOW); }
+static bool nbDown()  { return check(DownPress) || (digitalRead(40) == LOW); }
+static bool nbOk()    { return check(SelPress)  || (digitalRead(0) == LOW); }
     #if defined(ESC_BTN)
     if (ESC_BTN > 0 && digitalRead(ESC_BTN) == LOW) return true;
     #endif
