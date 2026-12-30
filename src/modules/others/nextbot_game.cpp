@@ -256,6 +256,11 @@ static void render3D() {
     
     spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
     spr.setCursor(62, vH + 2); }
+    float minD = 99.0f;
+    for (int i = 0; i < MAX_BOTS; i++) {
+        float d = sqrtf((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y));
+        if (d < minD) minD = d;
+    }
     if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.print("[SAFE ZONE]"); }
     else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.printf("BHOP x%d!", bhopCombo); }
     else { spr.setTextColor(minD < 4.5f ? NB_RED : NB_GRAY, NB_BLACK); spr.printf("BOT:%.1fm", minD); }
