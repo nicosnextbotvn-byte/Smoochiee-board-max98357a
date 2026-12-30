@@ -220,50 +220,83 @@ static void render3D() {
 
             // Vẽ phân tầng chiều cao (Kính xe hơi / Cột bê tông nửa trên xám / Rào công trường)
             if (len > 8 && dist < 12.0f) {
-                if (hit == 3) {
-                    // Nửa trên cột trụ là bê tông xám, nửa dưới là sơn phản quang
-                    spr.drawFastVLine(x, dS, len / 2, shadeCol(NB_GRAY, dist, side == 1));
-                } else if (hit == 5) {
-                    // Khoảng trống phía trên rào chắn công trường nhìn thấy bầu trời đêm
-                    spr.drawFastVLine(x, dS, len / 3, NB_CEIL);
-                }
-            }
+static void render3D() {
+    int vH = tftHeight - 12, pOff = (int)(jumpZ * 26.0f), hor = constrain(vH / 2 + pOff, 0, vH);
+    spr.fillRect(0, 0, tftWidth, hor, 0x0842);
+    spr.fillRect(0, hor, tftWidth, vH - hor, 0x2104);
+
+    // TỐI ƯU 1: Bắn tia mỗi 2 pixel (x += 2) -> Tăng gấp đôi FPS ngay lập tức!
+    for (int x = 0; x < tftWidth; x += 2) {
+        float camX = 2.0f * x / (float)tftWidth - 1.0f, rDX = dirX + planeX * camX, rDY = dirY + planeY * camX;
+        int mX = (int)posX, mY = (int)posY, stX = (rDX < 0) ? -1 : 1, stY = (rDY < 0) ? -1 : 1, hit = 0, side = 0;
+        float dDX = (rDX == 0) ? 1e30f : fabsf(1.0f / rDX), dDY = (rDY == 0) ? 1e30f : fabsf(1.0f / rDY);
+        float sDX = (rDX < 0) ? (posX - mX) * dDX : (mX + 1.0f - posX) * dDX;
+        float sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
+        
+        int steps = 0;
+        while (!hit && steps < 18) { // TỐI ƯU 2: Giới hạn tầm nhìn 18 ô để không bị lag khi nhìn bãi xe rộng
+            if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
+            if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
+            hit = worldMap[mX][mY];
+            steps++;
         }
 
+        float dist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY));
+        zBuffer[x] = zBuffer[x + 1] = dist;
 
+        if (!hit) continue; // Khoảng không xa tối đen -> bỏ qua không cần vẽ!
+
+        float wX = (side == 0) ? (posY + dist * rDY) : (posX + dist * rDX); wX -= floorf(wX);
+        int tx = (int)(wX * 16.0f), lH = (int)(vH / dist);
+        int dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
+        if (len > 0) {
+            uint16_t bc = NB_GRAY;
+            if (hit == 1) bc = (tx == 0 || tx == 8) ? NB_DARKGRAY : 0x528A;
+            else if (hit == 2) bc = (tx >= 4 && tx <= 11) ? NB_BLACK : ((tx == 1 || tx == 14) ? NB_YELLOW : NB_BLUE);
+            else if (hit == 3) bc = (tx % 4 < 2) ? NB_YELLOW : NB_BLACK;
+            else if (hit == 4) bc = (tx >= 6 && tx <= 9) ? NB_WHITE : NB_GREEN;
+            else if (hit == 5) bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_BLACK;
+
+            uint16_t col = shadeCol(bc, dist, side == 1);
+            spr.fillRect(x, dS, 2, len, col); // Vẽ cột rộng 2px siêu nhanh!
+
+            if (len > 10 && dist < 10.0f) {
+                if (hit == 3) spr.fillRect(x, dS, 2, len / 2, shadeCol(NB_GRAY, dist, side == 1));
+                else if (hit == 5) spr.fillRect(x, dS, 2, len / 3, 0x0842);
+            }
+        }
+    }
+
+    // Vẽ Nextbot & tính khoảng cách gần nhất minD
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
-    for (int i = 0; i < MAX_BOTS; i++) dSq[i] = (posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y);
+    for (int i = 0; i < MAX_BOTS; i++) {
+        dSq[i] = (posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y);
+        float d = sqrtf(dSq[i]); if (d < minD) minD = d;
+    }
     for (int i = 0; i < MAX_BOTS - 1; i++) for (int j = i + 1; j < MAX_BOTS; j++) if (dSq[ord[i]] < dSq[ord[j]]) { int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
     for (int i = 0; i < MAX_BOTS; i++) {
-        int id = ord[i]; float d = sqrtf(dSq[id]); if (d < minD) minD = d;
+        int id = ord[i];
         float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
         float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
-        if (ty > 0.15f) {
+        if (ty > 0.15f && ty < 18.0f) {
             int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)), dY = -sH / 2 + vH / 2 + pOff;
             if (ty < zBuffer[constrain(scX, 0, tftWidth - 1)] && min(vH - dY, sH) > 0) drawBot(bots[id].type, scX - sH / 2, max(0, dY), sH, min(vH - dY, sH));
         }
     }
-    if (minD < 3.8f && !inSafeZone && (millis() / 120) % 2 == 0) spr.drawRect(0, 0, tftWidth, vH, NB_RED);
-        int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
+
+    // Minimap 32x32 siêu nhẹ
+    int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
     for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4) ? NB_GREEN : (worldMap[r][c] == 5) ? NB_ORANGE : (worldMap[r][c] == 2) ? NB_BLUE : NB_DARKGRAY);
     spr.fillRect(mmX + (int)posY, mmY + (int)posX, 2, 2, NB_YELLOW);
-    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED); }
-    float minD = 99.0f;
-    for (int i = 0; i < MAX_BOTS; i++) {
-        float d = sqrtf((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y));
-        if (d < minD) minD = d;
-    }
-    
+    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED);
+
+    // Thanh trạng thái HUD
     spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
-    spr.setCursor(62, vH + 2); }
-    float minD = 99.0f;
-    for (int i = 0; i < MAX_BOTS; i++) {
-        float d = sqrtf((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y));
-        if (d < minD) minD = d;
-    }
+    spr.setCursor(62, vH + 2);
     if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.print("[SAFE ZONE]"); }
     else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.printf("BHOP x%d!", bhopCombo); }
     else { spr.setTextColor(minD < 4.5f ? NB_RED : NB_GRAY, NB_BLACK); spr.printf("BOT:%.1fm", minD); }
+
     if (escHoldProg > 0) { int bw = tftWidth - 40; spr.fillRect(18, 20, bw + 4, 16, NB_BLACK); spr.drawRect(18, 20, bw + 4, 16, NB_RED); spr.fillRect(20, 22, (bw * escHoldProg) / 100, 12, NB_RED); }
     tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
 }
@@ -335,6 +368,6 @@ void nextbot_loop() {
         }
         if (nbState == NB_PLAY && nearD < 4.8f && !inSafeZone && (now - lastBeep > (unsigned long)(nearD * 150))) { lastBeep = now; nbSfx("alert", 320, 20); }
         if (nbState == NB_PLAY) render3D();
-        delay(16);
+        delay(1);
     }
 }
