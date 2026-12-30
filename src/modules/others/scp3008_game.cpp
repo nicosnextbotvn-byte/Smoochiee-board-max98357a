@@ -263,21 +263,103 @@ static void resetWorld3008() {
 
 
 static void drawPropSpr(const Prop &p, int sx, int sy, bool highlight) {
-    if (p.kind == 0) { spr.fillRect(sx, sy, p.w, p.h, C_WOOD); spr.drawRect(sx, sy, p.w, p.h, C_BROWN); }
-    else if (p.kind == 1) { spr.fillRect(sx, sy, p.w, p.h, C_RED); spr.fillRect(sx, sy, p.w, 4, C_DARKRED); }
-    else if (p.kind == 2) { spr.fillRect(sx, sy, p.w, p.h, C_IKEA_BLUE); spr.fillRect(sx + 2, sy + 2, 6, p.h - 4, C_WHITE); }
-    else if (p.kind == 3) { spr.fillRect(sx, sy, p.w, p.h, C_BROWN); spr.drawFastHLine(sx + 1, sy + p.h / 2, p.w - 2, C_IKEA_YEL); }
-    else if (p.kind == 4) { spr.fillRect(sx, sy, p.w, p.h, C_ORANGE); spr.fillRect(sx + 2, sy + 2, 6, p.h - 4, C_WHITE); }
-    else if (p.kind == 5) { spr.fillRect(sx, sy, p.w, p.h, C_PURPLE); spr.drawRect(sx, sy, p.w, p.h, C_GREEN); }
-    else if (p.kind == 6) { spr.fillRect(sx, sy, p.w, p.h, C_LIGHTGRAY); spr.drawRect(sx, sy, p.w, p.h, C_IKEA_BLUE); }
-    else if (p.kind == 7) { spr.fillRect(sx, sy, p.w, p.h, C_ORANGE); spr.drawRect(sx, sy, p.w, p.h, C_RED); }
-    else if (p.kind == 8) { spr.fillRect(sx + 2, sy + 2, p.w - 4, p.h - 4, C_BROWN); spr.fillCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2 - 1, C_GREEN); }
-    else if (p.kind == 9) { spr.fillRect(sx, sy, p.w, p.h, C_WOOD); spr.drawRect(sx, sy, p.w, p.h, C_IKEA_YEL); spr.drawLine(sx, sy, sx + p.w - 1, sy + p.h - 1, C_BROWN); }
-    else if (p.kind == 10) { spr.fillCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2, C_IKEA_YEL); spr.drawCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2, C_WHITE); }
-    else if (p.kind == 11) { spr.fillRect(sx, sy, p.w, p.h, C_GRAY); spr.fillRect(sx + 2, sy + 2, p.w - 6, p.h - 4, C_CYAN); }
+    if (p.kind == 0) {
+        // BÀN GỖ: Vân sọc gỗ ngang + 4 đinh góc
+        spr.fillRect(sx, sy, p.w, p.h, C_WOOD);
+        spr.drawRect(sx, sy, p.w, p.h, C_BROWN);
+        for (int y = sy + 3; y < sy + p.h - 2; y += 3) spr.drawFastHLine(sx + 2, y, p.w - 4, C_BROWN);
+        spr.drawPixel(sx + 2, sy + 2, C_IKEA_YEL); spr.drawPixel(sx + p.w - 3, sy + 2, C_IKEA_YEL);
+    }
+    else if (p.kind == 1) {
+        // SOFA ĐỎ: Đệm chia múi + tựa lưng
+        spr.fillRect(sx, sy, p.w, p.h, C_RED);
+        spr.fillRect(sx, sy, p.w, 4, C_DARKRED);
+        spr.drawRect(sx, sy, p.w, p.h, C_DARKRED);
+        spr.drawFastVLine(sx + p.w / 2, sy + 4, p.h - 4, C_DARKRED);
+    }
+    else if (p.kind == 2) {
+        // GIƯỜNG XANH: Gối trắng + nếp gấp chăn
+        spr.fillRect(sx, sy, p.w, p.h, C_IKEA_BLUE);
+        spr.fillRect(sx + 2, sy + 2, 6, p.h - 4, C_WHITE);
+        spr.drawFastVLine(sx + 10, sy + 1, p.h - 2, C_CYAN);
+        spr.drawRect(sx, sy, p.w, p.h, C_BLUE);
+    }
+    else if (p.kind == 3) {
+        // KỆ SÁCH: Thanh gỗ + gáy sách nhiều màu
+        spr.fillRect(sx, sy, p.w, p.h, C_BROWN);
+        spr.drawFastHLine(sx + 1, sy + p.h / 2, p.w - 2, C_IKEA_YEL);
+        for (int x = sx + 3; x < sx + p.w - 3; x += 4) {
+            spr.drawFastVLine(x, sy + 1, p.h / 2 - 1, (x % 8 == 0) ? C_RED : C_CYAN);
+            spr.drawFastVLine(x + 1, sy + p.h / 2 + 1, p.h / 2 - 2, C_GREEN);
+        }
+    }
+    else if (p.kind == 4) {
+        // GIƯỜNG VÀNG: Gối trắng + nếp chăn cam
+        spr.fillRect(sx, sy, p.w, p.h, C_ORANGE);
+        spr.fillRect(sx + 2, sy + 2, 6, p.h - 4, C_WHITE);
+        spr.drawFastVLine(sx + 10, sy + 1, p.h - 2, C_IKEA_YEL);
+        spr.drawRect(sx, sy, p.w, p.h, C_BROWN);
+    }
+    else if (p.kind == 5) {
+        // TỦ TÍM/XANH: Cánh tủ đôi + tay nắm
+        spr.fillRect(sx, sy, p.w, p.h, C_PURPLE);
+        spr.drawRect(sx, sy, p.w, p.h, C_GREEN);
+        spr.drawFastVLine(sx + p.w / 2, sy + 1, p.h - 2, C_BLACK);
+        spr.drawPixel(sx + p.w / 2 - 2, sy + p.h / 2, C_WHITE);
+        spr.drawPixel(sx + p.w / 2 + 2, sy + p.h / 2, C_WHITE);
+    }
+    else if (p.kind == 6) {
+        // CỘT TRỤ ĐÁ/BÊ TÔNG: Vân nứt đá & đốm sỏi
+        spr.fillRect(sx, sy, p.w, p.h, C_LIGHTGRAY);
+        spr.drawRect(sx, sy, p.w, p.h, C_GRAY);
+        spr.drawRect(sx + 2, sy + 2, p.w - 4, p.h - 4, C_IKEA_BLUE);
+        spr.drawLine(sx + 4, sy + 5, sx + 9, sy + 9, C_GRAY);
+        spr.drawPixel(sx + 12, sy + 6, C_WHITE);
+        spr.drawPixel(sx + 6, sy + 13, C_GRAY);
+    }
+    else if (p.kind == 7) {
+        // GHẾ BÀNH CAM: Lòng đệm lún
+        spr.fillRect(sx, sy, p.w, p.h, C_ORANGE);
+        spr.drawRect(sx, sy, p.w, p.h, C_RED);
+        spr.drawRect(sx + 3, sy + 3, p.w - 6, p.h - 6, C_DARKRED);
+    }
+    else if (p.kind == 8) {
+        // CHẬU CÂY & CỎ: Đất nâu + tán lá nhiều lớp + đốm cỏ sáng
+        spr.fillRect(sx + 2, sy + 2, p.w - 4, p.h - 4, C_BROWN);
+        int cx = sx + p.w / 2, cy = sy + p.h / 2, r = p.w / 2 - 1;
+        spr.fillCircle(cx, cy, r, C_DARKGREEN);
+        spr.fillCircle(cx - 1, cy - 1, r - 2, C_GREEN);
+        spr.drawPixel(cx - 2, cy - 2, C_IKEA_YEL);
+        spr.drawPixel(cx + 2, cy - 1, C_IKEA_YEL);
+        spr.drawPixel(cx, cy + 2, C_DARKGREEN);
+    }
+    else if (p.kind == 9) {
+        // THÙNG GỖ SIÊU BỀN: Nan gỗ đóng đinh + thanh giằng chéo
+        spr.fillRect(sx, sy, p.w, p.h, C_WOOD);
+        for (int y = sy + 3; y < sy + p.h - 2; y += 4) spr.drawFastHLine(sx + 1, y, p.w - 2, C_BROWN);
+        spr.drawRect(sx, sy, p.w, p.h, C_IKEA_YEL);
+        spr.drawRect(sx + 2, sy + 2, p.w - 4, p.h - 4, C_BROWN);
+        spr.drawLine(sx + 2, sy + 2, sx + p.w - 3, sy + p.h - 3, C_BROWN);
+    }
+    else if (p.kind == 10) {
+        // ĐÈN ĐỨNG PHÁT SÁNG: Chao đèn có tâm sáng
+        spr.fillCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2, C_IKEA_YEL);
+        spr.fillCircle(sx + p.w / 2, sy + p.h / 2, p.w / 4, C_WHITE);
+        spr.drawCircle(sx + p.w / 2, sy + p.h / 2, p.w / 2, C_ORANGE);
+    }
+    else if (p.kind == 11) {
+        // TIVI: Màn hình nhiễu sóng nhẹ
+        spr.fillRect(sx, sy, p.w, p.h, C_GRAY);
+        spr.fillRect(sx + 2, sy + 2, p.w - 6, p.h - 4, C_CYAN);
+        spr.drawFastHLine(sx + 3, sy + 4, p.w - 8, C_WHITE);
+    }
 
-    if (highlight) { spr.drawRect(sx - 2, sy - 2, p.w + 4, p.h + 4, C_WHITE); spr.drawRect(sx - 1, sy - 1, p.w + 2, p.h + 2, C_IKEA_YEL); }
+    if (highlight) {
+        spr.drawRect(sx - 2, sy - 2, p.w + 4, p.h + 4, C_WHITE);
+        spr.drawRect(sx - 1, sy - 1, p.w + 2, p.h + 2, C_IKEA_YEL);
+    }
 }
+
 
 static void render3008() {
     int viewH = tftHeight - 24;
@@ -286,6 +368,16 @@ static void render3008() {
     int psx = (int)px - camX, psy = (int)py - camY + 14;
 
     spr.fillSprite(isNight ? C_BLACK : 0x3186);
+
+    // 1. Vẽ gạch lát đá cho lối đi chính (chỉ vẽ phần nằm trong khung hình camera)
+    if (!isNight) {
+        int startX = -(camX % 16);
+        int startY = 14 - (camY % 16);
+        for (int gx = startX; gx < tftWidth; gx += 16) spr.drawFastVLine(gx, 14, viewH, 0x2945);
+        for (int gy = startY; gy < tftHeight - 10; gy += 16) spr.drawFastHLine(0, gy, tftWidth, 0x2945);
+    }
+
+    // 2. Vẽ sàn từng khu vực kèm vân chất liệu (Gỗ / Gạch đá / Thảm)
     for (int pyIdx = 0; pyIdx < 4; pyIdx++) {
         for (int pxIdx = 0; pxIdx < 6; pxIdx++) {
             int sx = pxIdx * PLOT_SIZE + 12 - camX, sy = pyIdx * PLOT_SIZE + 12 - camY + 14;
@@ -294,7 +386,30 @@ static void render3008() {
             int th = plotThemes[pyIdx * 6 + pxIdx];
             uint16_t pCol = (th == 0) ? 0x014B : (th == 1) ? 0x4A49 : (th == 2) ? 0x2184 : (th == 3) ? 0x4140 : (th == 4) ? 0x2945 : 0x528A;
             if (isNight) pCol = isBloodNight ? 0x1800 : 0x0841;
+
             spr.fillRect(sx, sy, pw, ph, pCol);
+
+            // Vẽ texture sàn theo từng loại phòng (khi trời sáng)
+            if (!isNight) {
+                uint16_t texCol = (th == 0) ? 0x01CF : (th == 1) ? 0x5AEB : (th == 2) ? 0x3206 : (th == 3) ? 0x51A1 : (th == 4) ? 0x39E7 : 0x6B4D;
+                if (th == 0 || th == 3) {
+                    // Vân ván sàn gỗ ngang
+                    for (int ly = sy + 14; ly < sy + ph - 2; ly += 14) spr.drawFastHLine(sx + 1, ly, pw - 2, texCol);
+                } else if (th == 1 || th == 5) {
+                    // Gạch men vuông Nhà Ăn / Khu Y Tế
+                    for (int lx = sx + 16; lx < sx + pw - 2; lx += 16) spr.drawFastVLine(lx, sy + 1, ph - 2, texCol);
+                    for (int ly = sy + 16; ly < sy + ph - 2; ly += 16) spr.drawFastHLine(sx + 1, ly, pw - 2, texCol);
+                } else {
+                    // Hạt đá nhám cho Kho Hàng / Thư Viện
+                    for (int dy = sy + 16; dy < sy + ph - 6; dy += 20) {
+                        for (int dx = sx + 12; dx < sx + pw - 6; dx += 22) {
+                            spr.drawPixel(dx, dy, texCol);
+                            spr.drawPixel(dx + 5, dy + 7, texCol);
+                        }
+                    }
+                }
+            }
+
             spr.drawRect(sx, sy, pw, ph, isNight ? 0x2104 : C_LIGHTGRAY);
             if (th == 2 && !isNight) spr.fillRect(sx + pw / 2, sy + 1, pw / 2 - 1, ph - 2, 0x3008);
 
