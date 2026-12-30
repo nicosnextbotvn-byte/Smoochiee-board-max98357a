@@ -6,386 +6,228 @@
 #include <globals.h>
 #include <math.h>
 
-#define NB_BLACK      0x0000
-#define NB_WHITE      0xFFFF
-#define NB_RED        0xF800
-#define NB_DARKRED    0x5800
-#define NB_GREEN      0x07E0
-#define NB_DARKGREEN  0x0320
-#define NB_BLUE       0x0295
-#define NB_YELLOW     0xFFE0
-#define NB_ORANGE     0xFD20
-#define NB_GRAY       0x4208
-#define NB_DARKGRAY   0x2104
-#define NB_FLOOR      0x18E3
-#define NB_CEIL       0x1082
+#define NB_BLACK 0x0000
+#define NB_WHITE 0xFFFF
+#define NB_RED 0xF800
+#define NB_DARKRED 0x5800
+#define NB_GREEN 0x07E0
+#define NB_BLUE 0x0295
+#define NB_CYAN 0x07FF
+#define NB_YELLOW 0xFFE0
+#define NB_ORANGE 0xFD20
+#define NB_WOOD 0xA340
+#define NB_BROWN 0x8200
+#define NB_GRAY 0x6B4D
+#define NB_DARKGRAY 0x2104
+#define NB_FLOOR 0x2124
+#define NB_CEIL 0x10A2
+#define MAP_SIZE 24
+#define MAX_BOTS 4
 
-#define MAP_SIZE 16
-#define MAX_BOTS 3
-
-// 0:Đường đi, 1:Tường xanh, 2:Tường vàng, 3:Cột trụ, 4:Cửa Safe Zone
+// 0:Duong, 1:Tuong gach, 2:Ke go, 3:Cot da, 4:Safe Zone
 static const uint8_t worldMap[MAP_SIZE][MAP_SIZE] = {
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-    {1,4,0,0,0,0,1,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,4,0,0,3,0,0,3,0,0,1},
-    {1,0,0,2,2,0,1,0,0,0,0,0,0,0,0,1},
-    {1,0,0,2,2,0,1,1,0,1,1,1,0,1,1,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,1,0,1,1,0,3,0,0,3,0,0,2,2,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,2,2,0,1},
-    {1,0,0,3,0,0,2,2,0,2,2,0,0,0,0,1},
-    {1,0,0,0,0,0,2,0,0,0,2,0,0,3,0,1},
-    {1,1,1,0,1,1,2,0,4,0,2,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,1,4,1,1},
-    {1,0,0,2,2,0,0,3,0,0,3,0,1,0,0,1},
-    {1,0,0,2,2,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,1,0,0,0,0,0,0,0,4,1},
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,4,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,4,1},
+    {1,0,0,3,0,0,3,0,1,0,2,2,2,2,0,1,0,3,0,0,3,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,3,0,0,3,0,1,0,2,2,2,2,0,1,0,2,2,0,2,2,0,1},
+    {1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,2,2,0,2,2,0,1},
+    {1,1,1,0,0,1,1,1,1,1,0,0,0,0,1,1,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,1,1,0,1,1,0,1},
+    {1,0,2,2,2,0,1,0,0,0,0,3,3,0,0,0,0,1,4,0,0,1,0,1},
+    {1,0,0,0,0,0,1,0,4,0,0,0,0,0,0,0,0,1,1,1,0,1,0,1},
+    {1,0,2,2,2,0,1,1,1,0,1,1,0,1,1,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,3,0,0,0,1},
+    {1,1,0,1,1,1,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0,1,1,1},
+    {1,0,0,0,0,1,0,2,2,0,0,4,0,2,2,0,3,0,0,3,0,0,0,1},
+    {1,0,3,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,3,0,1},
+    {1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,0,1,1,0,0,0,1},
+    {1,1,1,0,1,1,1,0,3,0,0,0,0,3,0,1,0,0,0,1,0,1,1,1},
+    {1,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,2,0,0,0,0,0,1},
+    {1,0,2,2,0,2,2,0,1,0,0,0,0,0,1,0,0,2,0,2,2,2,0,1},
+    {1,0,2,2,0,2,2,0,1,0,2,2,2,0,1,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,3,0,0,0,1},
+    {1,0,3,0,0,3,0,0,1,0,0,3,0,0,1,0,0,0,0,0,0,3,0,1},
+    {1,4,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,4,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
 };
 
 struct Nextbot { float x, y; int type; float speed; bool active; };
 enum NbState { NB_START, NB_PLAY, NB_PAUSE, NB_OVER };
-
 static TFT_eSPI nbHost = TFT_eSPI();
 static TFT_eSprite spr = TFT_eSprite(&nbHost);
-static bool sprReady = false;
-
+static bool sprReady = false, inSafeZone = false;
 static NbState nbState = NB_START;
-static float posX = 2.5f, posY = 2.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f;
-static float jumpZ = 0.0f, jumpVel = 0.0f;
-static int bhopCombo = 0;
+static float posX = 3.5f, posY = 3.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f;
+static int bhopCombo = 0, surviveSec = 0, escHoldProg = 0;
 static unsigned long landTime = 0, startTime = 0, pauseStart = 0, totalPaused = 0;
-static int surviveSec = 0, escHoldProg = 0;
-static bool inSafeZone = false;
 static Nextbot bots[MAX_BOTS];
 static float zBuffer[320];
 
-static bool nbLeftHeld() {
-    if (check(PrevPress)) return true;
-    #if defined(PREV_BTN)
-    if (PREV_BTN >= 0 && digitalRead(PREV_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(39) == LOW);
-}
-static bool nbRightHeld() {
-    if (check(NextPress)) return true;
-    #if defined(NEXT_BTN)
-    if (NEXT_BTN >= 0 && digitalRead(NEXT_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(38) == LOW);
-}
-static bool nbUpPressed() {
-    if (check(UpPress)) return true;
-    #if defined(UP_BTN)
-    if (UP_BTN >= 0 && digitalRead(UP_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(41) == LOW);
-}
-static bool nbDownPressed() {
-    if (check(DownPress)) return true;
-    #if defined(DOWN_BTN)
-    if (DOWN_BTN >= 0 && digitalRead(DOWN_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(40) == LOW);
-}
-static bool nbOkHeld() {
-    if (check(SelPress)) return true;
-    #if defined(SEL_BTN)
-    if (SEL_BTN >= 0 && digitalRead(SEL_BTN) == LOW) return true;
-    #endif
-    return (digitalRead(0) == LOW);
-}
-static bool nbEscHeld() {
+static bool btnRead(ButtonMask b, int pin) { return check(b) || (pin >= 0 && digitalRead(pin) == LOW); }
+static bool nbLeft()  { return btnRead(PrevPress, 39); }
+static bool nbRight() { return btnRead(NextPress, 38); }
+static bool nbUp()    { return btnRead(UpPress, 41); }
+static bool nbDown()  { return btnRead(DownPress, 40); }
+static bool nbOk()    { return btnRead(SelPress, 0); }
+static bool nbEsc()   {
     #if defined(ESC_BTN)
     if (ESC_BTN > 0 && digitalRead(ESC_BTN) == LOW) return true;
     #endif
-    #if defined(BACK_BTN)
-    if (BACK_BTN > 0 && digitalRead(BACK_BTN) == LOW) return true;
-    #endif
-    return false;
+    return check(EscPress);
 }
 
 static void nbSfx(const char* name, unsigned int freq, unsigned long dur) {
     if (!bruceConfig.soundEnabled) return;
-    String mp3 = "/nextbot_sfx/" + String(name) + ".mp3";
-    String wav = "/nextbot_sfx/" + String(name) + ".wav";
-    if (SD.exists(mp3)) { stopAudioPlayback(); playAudioFile(&SD, mp3, PLAYBACK_ASYNC); return; }
-    if (SD.exists(wav)) { stopAudioPlayback(); playAudioFile(&SD, wav, PLAYBACK_ASYNC); return; }
+    String p = "/nextbot_sfx/" + String(name) + ".mp3";
+    if (SD.exists(p)) { stopAudioPlayback(); playAudioFile(&SD, p, PLAYBACK_ASYNC); return; }
     if (freq > 0) _tone(freq, dur, PLAYBACK_ASYNC);
 }
 
-static uint16_t shadeColor(uint16_t col, float dist, bool darkSide) {
-    float factor = 1.0f / (1.0f + dist * dist * 0.08f);
-    if (darkSide) factor *= 0.72f;
-    factor = constrain(factor, 0.08f, 1.0f);
-    uint8_t r = ((col >> 11) & 0x1F) * factor;
-    uint8_t g = ((col >> 5) & 0x3F) * factor;
-    uint8_t b = (col & 0x1F) * factor;
-    return (r << 11) | (g << 5) | b;
+static uint16_t shadeCol(uint16_t col, float d, bool dark) {
+    float f = constrain((1.0f / (1.0f + d * d * 0.055f)) * (dark ? 0.74f : 1.0f), 0.1f, 1.0f);
+    return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
 
-static void drawNextbotSprite(int type, int x0, int y0, int w, int h) {
+static void drawBot(int t, int x0, int y0, int w, int h) {
     if (w < 2 || h < 2) return;
-    if (type == 0) {
-        spr.fillRect(x0, y0, w, h, 0x2104); spr.drawRect(x0, y0, w, h, NB_DARKRED);
-        int ew = max(2, w / 4), eh = max(2, h / 5);
-        spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, NB_WHITE);
-        spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, NB_WHITE);
-        spr.fillRect(x0 + w / 4, y0 + (h * 2) / 3, w / 2, max(2, h / 6), NB_BLACK);
-    } else if (type == 1) {
-        spr.fillRect(x0, y0, w, h, NB_DARKRED); spr.drawRect(x0, y0, w, h, NB_RED);
-        int ew = max(2, w / 4), eh = max(2, h / 6);
-        spr.fillRect(x0 + w / 5, y0 + h / 3, ew, eh, NB_YELLOW);
-        spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 3, ew, eh, NB_YELLOW);
-        spr.fillRect(x0 + w / 5, y0 + (h * 2) / 3, (w * 3) / 5, max(2, h / 5), NB_WHITE);
-    } else {
-        spr.fillRect(x0, y0, w, h, NB_BLUE); spr.drawRect(x0, y0, w, h, NB_YELLOW);
-        spr.fillRect(x0 + w / 4, y0 + h / 4, w / 2, max(2, h / 5), NB_WHITE);
-        spr.fillRect(x0 + w / 4, y0 + (h * 3) / 5, w / 2, max(2, h / 6), NB_ORANGE);
-    }
+    uint16_t bg = (t==0)?0x18E3:(t==1)?NB_DARKRED:(t==2)?NB_BLUE:NB_WHITE;
+    uint16_t bd = (t==0)?NB_DARKRED:(t==1)?NB_RED:(t==2)?NB_CYAN:NB_GRAY;
+    uint16_t eye = (t==1)?NB_YELLOW:(t==3)?NB_BLACK:NB_WHITE;
+    spr.fillRect(x0, y0, w, h, bg); spr.drawRect(x0, y0, w, h, bd);
+    int ew = max(2, w / 4), eh = max(2, h / 5);
+    spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, eye);
+    spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, eye);
+    spr.fillRect(x0 + w / 4, y0 + (h * 2) / 3, w / 2, max(2, h / 6), (t == 1) ? NB_WHITE : NB_BLACK);
+}
+static void resetNb() {
+    nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
+    jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0;
+    bots[0] = {20.5f, 20.5f, 0, 0.044f, true}; bots[1] = {20.5f, 3.5f, 1, 0.050f, true};
+    bots[2] = {3.5f, 20.5f, 2, 0.058f, true};  bots[3] = {12.5f, 15.5f, 3, 0.047f, true};
 }
 
-static void resetNextbotGame() {
-    nbState = NB_PLAY;
-    posX = 2.5f; posY = 2.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
-    jumpZ = 0.0f; jumpVel = 0.0f; bhopCombo = 0;
-    startTime = millis(); totalPaused = 0; surviveSec = 0; inSafeZone = false;
-    bots[0] = {13.5f, 13.5f, 0, 0.042f, true};
-    bots[1] = {13.5f, 2.5f,  1, 0.048f, true};
-    bots[2] = {2.5f,  13.5f, 2, 0.055f, true};
-}
-
-static void renderNextbot3D() {
-    int viewH = tftHeight - 12;
-    int pitchOffset = (int)(jumpZ * 26.0f);
-    int horizon = constrain(viewH / 2 + pitchOffset, 0, viewH);
-    spr.fillRect(0, 0, tftWidth, horizon, NB_CEIL);
-    spr.fillRect(0, horizon, tftWidth, viewH - horizon, NB_FLOOR);
+static void render3D() {
+    int vH = tftHeight - 12, pOff = (int)(jumpZ * 26.0f), hor = constrain(vH / 2 + pOff, 0, vH);
+    spr.fillRect(0, 0, tftWidth, hor, NB_CEIL);
+    if (hor > 8) spr.fillRect(tftWidth / 2 - 28, hor / 3, 56, 2, 0x39E7);
+    spr.fillRect(0, hor, tftWidth, vH - hor, NB_FLOOR);
+    if (vH - hor > 18) { spr.fillRect(0, hor + (vH - hor) / 3, tftWidth, 2, 0x2965); spr.fillRect(0, hor + ((vH - hor) * 2) / 3, tftWidth, 3, 0x31A6); }
 
     for (int x = 0; x < tftWidth; x++) {
-        float cameraX = 2.0f * x / (float)tftWidth - 1.0f;
-        float rayDirX = dirX + planeX * cameraX, rayDirY = dirY + planeY * cameraX;
-        int mapX = (int)posX, mapY = (int)posY;
-        float deltaDistX = (rayDirX == 0) ? 1e30f : fabs(1.0f / rayDirX);
-        float deltaDistY = (rayDirY == 0) ? 1e30f : fabs(1.0f / rayDirY);
-        float sideDistX, sideDistY;
-        int stepX, stepY;
-
-        if (rayDirX < 0) { stepX = -1; sideDistX = (posX - mapX) * deltaDistX; }
-        else { stepX = 1; sideDistX = (mapX + 1.0f - posX) * deltaDistX; }
-        if (rayDirY < 0) { stepY = -1; sideDistY = (posY - mapY) * deltaDistY; }
-        else { stepY = 1; sideDistY = (mapY + 1.0f - posY) * deltaDistY; }
-
-        int hit = 0, side = 0;
-        while (hit == 0) {
-            if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
-            else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
-            if (mapX < 0 || mapX >= MAP_SIZE || mapY < 0 || mapY >= MAP_SIZE) { hit = 1; break; }
-            if (worldMap[mapX][mapY] > 0) hit = worldMap[mapX][mapY];
+        float camX = 2.0f * x / (float)tftWidth - 1.0f, rDX = dirX + planeX * camX, rDY = dirY + planeY * camX;
+        int mX = (int)posX, mY = (int)posY, stX = (rDX < 0) ? -1 : 1, stY = (rDY < 0) ? -1 : 1, hit = 0, side = 0;
+        float dDX = (rDX == 0) ? 1e30f : fabs(1.0f / rDX), dDY = (rDY == 0) ? 1e30f : fabs(1.0f / rDY);
+        float sDX = (rDX < 0) ? (posX - mX) * dDX : (mX + 1.0f - posX) * dDX;
+        float sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
+        while (!hit) {
+            if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
+            if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
+            hit = worldMap[mX][mY];
         }
-
-        float perpWallDist = max(0.1f, (side == 0) ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY));
-        zBuffer[x] = perpWallDist;
-        int lineHeight = (int)(viewH / perpWallDist);
-        int drawStart = max(0, -lineHeight / 2 + viewH / 2 + pitchOffset);
-        int drawEnd = min(viewH - 1, lineHeight / 2 + viewH / 2 + pitchOffset);
-
-        uint16_t baseCol = (hit == 2) ? NB_YELLOW : (hit == 3) ? NB_GRAY : (hit == 4) ? NB_GREEN : NB_BLUE;
-        if (drawEnd > drawStart) spr.drawFastVLine(x, drawStart, drawEnd - drawStart, shadeColor(baseCol, perpWallDist, side == 1));
-    }
-
-    int order[MAX_BOTS] = {0, 1, 2};
-    float distSq[MAX_BOTS];
-    for (int i = 0; i < MAX_BOTS; i++) distSq[i] = (posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y);
-    for (int i = 0; i < MAX_BOTS - 1; i++) {
-        for (int j = i + 1; j < MAX_BOTS; j++) {
-            if (distSq[order[i]] < distSq[order[j]]) { int t = order[i]; order[i] = order[j]; order[j] = t; }
+        float dist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY)); zBuffer[x] = dist;
+        float wX = (side == 0) ? (posY + dist * rDY) : (posX + dist * rDX); wX -= floorf(wX);
+        int tx = (int)(wX * 16.0f), lH = (int)(vH / dist);
+        int dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
+        if (len > 0) {
+            uint16_t bc = (hit == 2) ? ((tx % 4 == 0) ? NB_BROWN : NB_WOOD) : (hit == 3) ? ((tx % 3 == 0) ? 0x52AA : NB_GRAY) : (hit == 4) ? ((tx >= 6 && tx <= 9) ? NB_WHITE : NB_GREEN) : ((tx == 0 || tx == 8) ? 0x018B : NB_BLUE);
+            spr.drawFastVLine(x, dS, len, shadeCol(bc, dist, side == 1));
+            if (len > 10 && dist < 9.0f) { uint16_t lc = shadeCol((hit == 4) ? NB_WHITE : NB_BLACK, dist, true); spr.drawPixel(x, dS + len / 3, lc); spr.drawPixel(x, dS + (len * 2) / 3, lc); }
         }
     }
-    float minBotDist = 99.0f;
+
+    int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
+    for (int i = 0; i < MAX_BOTS; i++) dSq[i] = (posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y);
+    for (int i = 0; i < MAX_BOTS - 1; i++) for (int j = i + 1; j < MAX_BOTS; j++) if (dSq[ord[i]] < dSq[ord[j]]) { int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
     for (int i = 0; i < MAX_BOTS; i++) {
-        int idx = order[i];
-        if (!bots[idx].active) continue;
-        float d = sqrtf(distSq[idx]);
-        if (d < minBotDist) minBotDist = d;
-
-        float spriteX = bots[idx].x - posX, spriteY = bots[idx].y - posY;
-        float invDet = 1.0f / (planeX * dirY - dirX * planeY);
-        float transformX = invDet * (dirY * spriteX - dirX * spriteY);
-        float transformY = invDet * (-planeY * spriteX + planeX * spriteY);
-
-        if (transformY > 0.15f) {
-            int spriteScreenX = (int)((tftWidth / 2) * (1 + transformX / transformY));
-            int spriteHeight = abs((int)(viewH / transformY));
-            int drawStartY = -spriteHeight / 2 + viewH / 2 + pitchOffset;
-            int drawStartX = -spriteHeight / 2 + spriteScreenX;
-            int checkCol = constrain(spriteScreenX, 0, tftWidth - 1);
-            if (transformY < zBuffer[checkCol]) {
-                int drawH = min(viewH - drawStartY, spriteHeight);
-                if (drawH > 0) drawNextbotSprite(bots[idx].type, drawStartX, max(0, drawStartY), spriteHeight, drawH);
-            }
+        int id = ord[i]; float d = sqrtf(dSq[id]); if (d < minD) minD = d;
+        float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
+        float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
+        if (ty > 0.15f) {
+            int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)), dY = -sH / 2 + vH / 2 + pOff;
+            if (ty < zBuffer[constrain(scX, 0, tftWidth - 1)] && min(vH - dY, sH) > 0) drawBot(bots[id].type, scX - sH / 2, max(0, dY), sH, min(vH - dY, sH));
         }
     }
-
-    if (minBotDist < 3.5f && !inSafeZone && (millis() / 120) % 2 == 0) {
-        spr.drawRect(0, 0, tftWidth, viewH, NB_RED);
-    }
-
-    int mmSize = 32, mmX = tftWidth - mmSize - 3, mmY = 3;
-    spr.fillRect(mmX - 1, mmY - 1, mmSize + 2, mmSize + 2, NB_BLACK);
-    spr.drawRect(mmX - 1, mmY - 1, mmSize + 2, mmSize + 2, NB_GRAY);
-    for (int r = 0; r < MAP_SIZE; r++) {
-        for (int c = 0; c < MAP_SIZE; c++) {
-            if (worldMap[r][c] > 0) spr.fillRect(mmX + c * 2, mmY + r * 2, 2, 2, (worldMap[r][c] == 4) ? NB_GREEN : NB_DARKGRAY);
-        }
-    }
+    if (minD < 3.8f && !inSafeZone && (millis() / 120) % 2 == 0) spr.drawRect(0, 0, tftWidth, vH, NB_RED);
+    int mmX = tftWidth - 51, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 50, 50, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 50, 50, NB_GRAY);
+    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.fillRect(mmX + c * 2, mmY + r * 2, 2, 2, (worldMap[r][c] == 4) ? NB_GREEN : (worldMap[r][c] == 2) ? NB_BROWN : NB_DARKGRAY);
     spr.fillRect(mmX + (int)posY * 2, mmY + (int)posX * 2, 2, 2, NB_YELLOW);
-    for (int i = 0; i < MAX_BOTS; i++) if (bots[i].active) spr.fillRect(mmX + (int)bots[i].y * 2, mmY + (int)bots[i].x * 2, 2, 2, NB_RED);
+    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y * 2, mmY + (int)bots[i].x * 2, 2, 2, NB_RED);
 
-    spr.fillRect(0, viewH, tftWidth, 12, NB_BLACK);
-    spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK);
-    spr.setCursor(3, viewH + 2); spr.printf("TIME:%ds", surviveSec);
-
-    if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.setCursor(62, viewH + 2); spr.print("[SAFE ZONE]"); }
-    else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.setCursor(62, viewH + 2); spr.printf("BHOP x%d!", bhopCombo); }
-    else { spr.setTextColor(minBotDist < 4.0f ? NB_RED : NB_GRAY, NB_BLACK); spr.setCursor(62, viewH + 2); spr.printf("BOT:%.1fm", minBotDist); }
-
-    if (escHoldProg > 0) {
-        int bw = tftWidth - 40;
-        spr.fillRect(18, 20, bw + 4, 16, NB_BLACK); spr.drawRect(18, 20, bw + 4, 16, NB_RED);
-        spr.fillRect(20, 22, (bw * escHoldProg) / 100, 12, NB_RED);
-        spr.setTextColor(NB_WHITE); spr.setCursor(26, 24); spr.printf("GIU ESC 3s THOAT (%d%%)", escHoldProg);
-    }
+    spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
+    spr.setCursor(62, vH + 2);
+    if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.print("[SAFE ZONE]"); }
+    else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.printf("BHOP x%d!", bhopCombo); }
+    else { spr.setTextColor(minD < 4.5f ? NB_RED : NB_GRAY, NB_BLACK); spr.printf("BOT:%.1fm", minD); }
+    if (escHoldProg > 0) { int bw = tftWidth - 40; spr.fillRect(18, 20, bw + 4, 16, NB_BLACK); spr.drawRect(18, 20, bw + 4, 16, NB_RED); spr.fillRect(20, 22, (bw * escHoldProg) / 100, 12, NB_RED); }
     tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
 }
 
 void nextbot_setup() {
     if (!sprReady) { spr.setColorDepth(16); spr.createSprite(tftWidth, tftHeight); sprReady = true; }
-    nbState = NB_START;
-    spr.fillSprite(NB_BLACK);
-    spr.fillRect(8, 6, tftWidth - 16, 20, NB_RED);
-    spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_RED);
-    spr.setCursor(tftWidth / 2 - 48, 12); spr.print("NICO'S NEXTBOTS 3D");
-    spr.setTextColor(NB_YELLOW, NB_BLACK); spr.setCursor(8, 32); spr.print("DIEU KHIEN:");
+    nbState = NB_START; spr.fillSprite(NB_BLACK); spr.fillRect(8, 6, tftWidth - 16, 20, NB_RED);
+    spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_RED); spr.setCursor(tftWidth / 2 - 48, 12); spr.print("NICO'S NEXTBOTS 3D");
     spr.setTextColor(NB_WHITE, NB_BLACK);
-    spr.setCursor(8, 44); spr.print("- Giu OK: Di thang");
-    spr.setCursor(8, 56); spr.print("- Trai / Phai: Quay ngang nhanh");
-    spr.setCursor(8, 68); spr.print("- Nut Tren: Nhay (B-Hop tang toc)");
-    spr.setCursor(8, 80); spr.print("- Nut Duoi: Tam dung (Pause)");
-    spr.setTextColor(NB_GREEN, NB_BLACK); spr.setCursor(8, tftHeight - 14); spr.print("Bam OK de bat dau chay!");
-    tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
-    nextbot_loop();
+    spr.setCursor(8, 36); spr.print("- Giu OK: Di thang"); spr.setCursor(8, 48); spr.print("- Trai / Phai: Quay ngang nhanh");
+    spr.setCursor(8, 60); spr.print("- Nut Tren: Nhay (B-Hop)"); spr.setCursor(8, 72); spr.print("- Nut Duoi: Pause game");
+    spr.setTextColor(NB_GREEN, NB_BLACK); spr.setCursor(8, tftHeight - 14); spr.print("Bam OK de bat dau!");
+    tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); nextbot_loop();
 }
 
 void nextbot_loop() {
-    static unsigned long escStart = 0, lastEsc = 0, lastWarnBeep = 0;
-    static bool escHolding = false, upLock = false, downLock = false;
-
+    static unsigned long escStart = 0, lastEsc = 0, lastBeep = 0; static bool escHold = false, upLk = false, dnLk = false;
     while (true) {
         unsigned long now = millis();
-        bool escEv = check(EscPress) || nbEscHeld();
-        if (escEv) { if (!escHolding) { escHolding = true; escStart = now; } lastEsc = now; }
-        if (escHolding) {
-            if (!nbEscHeld() && (now - lastEsc > 250)) { escHolding = false; escHoldProg = 0; }
-            else {
-                unsigned long held = now - escStart;
-                escHoldProg = min(100, (int)((held * 100) / 3000));
-                if (held >= 3000) { escHolding = false; escHoldProg = 0; stopAudioPlayback(); returnToMenu = true; break; }
-            }
+        if (nbEsc()) { if (!escHold) { escHold = true; escStart = now; } lastEsc = now; }
+        if (escHold) {
+            if (!nbEsc() && (now - lastEsc > 250)) { escHold = false; escHoldProg = 0; }
+            else if ((escHoldProg = min(100, (int)((now - escStart) * 100 / 3000))) >= 100) { escHold = false; escHoldProg = 0; stopAudioPlayback(); returnToMenu = true; break; }
         }
-
-        if (nbState == NB_START || nbState == NB_OVER) {
-            if (check(SelPress)) { nbSfx("jump", 900, 40); resetNextbotGame(); }
-            delay(15); continue;
-        }
-
-        bool downNow = nbDownPressed();
-        if (downNow && !downLock) {
-            downLock = true;
-            if (nbState == NB_PLAY) {
-                nbState = NB_PAUSE; pauseStart = now;
-                spr.fillRect(24, tftHeight / 2 - 22, tftWidth - 48, 44, NB_BLACK);
-                spr.drawRect(24, tftHeight / 2 - 22, tftWidth - 48, 44, NB_YELLOW);
-                spr.setTextSize(1); spr.setTextColor(NB_YELLOW, NB_BLACK);
-                spr.setCursor(tftWidth / 2 - 30, tftHeight / 2 - 12); spr.print("TAM DUNG");
-                spr.setTextColor(NB_WHITE, NB_BLACK);
-                spr.setCursor(32, tftHeight / 2 + 4); spr.print("Nut Duoi/OK: Choi tiep");
-                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
-            } else if (nbState == NB_PAUSE) { totalPaused += (now - pauseStart); nbState = NB_PLAY; }
-        } else if (!downNow) downLock = false;
-
-        if (nbState == NB_PAUSE) {
-            if (check(SelPress)) { totalPaused += (now - pauseStart); nbState = NB_PLAY; }
-            delay(15); continue;
-        }
+        if (nbState == NB_START || nbState == NB_OVER) { if (check(SelPress)) { nbSfx("jump", 900, 40); resetNb(); } delay(15); continue; }
+        bool dn = nbDown();
+        if (dn && !dnLk) {
+            dnLk = true;
+            if (nbState == NB_PLAY) { nbState = NB_PAUSE; pauseStart = now; spr.fillRect(24, tftHeight / 2 - 18, tftWidth - 48, 36, NB_BLACK); spr.drawRect(24, tftHeight / 2 - 18, tftWidth - 48, 36, NB_YELLOW); spr.setTextColor(NB_YELLOW, NB_BLACK); spr.setCursor(tftWidth / 2 - 30, tftHeight / 2 - 6); spr.print("TAM DUNG"); tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); }
+            else if (nbState == NB_PAUSE) { totalPaused += (now - pauseStart); nbState = NB_PLAY; }
+        } else if (!dn) dnLk = false;
+        if (nbState == NB_PAUSE) { if (check(SelPress)) { totalPaused += (now - pauseStart); nbState = NB_PLAY; } delay(15); continue; }
 
         surviveSec = (now - startTime - totalPaused) / 1000;
-        float rotSpeed = 0.135f;
-        if (nbLeftHeld()) {
-            float odx = dirX, opx = planeX;
-            dirX = dirX * cosf(rotSpeed) - dirY * sinf(rotSpeed);
-            dirY = odx * sinf(rotSpeed) + dirY * cosf(rotSpeed);
-            planeX = planeX * cosf(rotSpeed) - planeY * sinf(rotSpeed);
-            planeY = opx * sinf(rotSpeed) + planeY * cosf(rotSpeed);
+        float rot = nbLeft() ? 0.14f : (nbRight() ? -0.14f : 0.0f);
+        if (rot != 0.0f) { float odx = dirX, opx = planeX; dirX = dirX * cosf(rot) - dirY * sinf(rot); dirY = odx * sinf(rot) + dirY * cosf(rot); planeX = planeX * cosf(rot) - planeY * sinf(rot); planeY = opx * sinf(rot) + planeY * cosf(rot); }
+        bool up = nbUp();
+        if (up && !upLk && jumpZ == 0.0f) { upLk = true; jumpVel = 0.14f; bhopCombo = (now - landTime < 380) ? min(5, bhopCombo + 1) : 1; nbSfx("jump", 600 + bhopCombo * 120, 25); }
+        else if (!up) upLk = false;
+        if (jumpZ > 0.0f || jumpVel != 0.0f) { jumpZ += jumpVel; jumpVel -= 0.018f; if (jumpZ <= 0.0f) { jumpZ = 0; jumpVel = 0; landTime = now; } }
+        else if (now - landTime > 420) bhopCombo = 0;
+
+        float spd = 0.09f + bhopCombo * 0.024f;
+        if (nbOk()) {
+            float nx = posX + dirX * spd, ny = posY + dirY * spd;
+            if (worldMap[(int)nx][(int)posY] == 0 || worldMap[(int)nx][(int)posY] == 4) posX = nx;
+            if (worldMap[(int)posX][(int)ny] == 0 || worldMap[(int)posX][(int)ny] == 4) posY = ny;
         }
-        if (nbRightHeld()) {
-            float odx = dirX, opx = planeX;
-            dirX = dirX * cosf(-rotSpeed) - dirY * sinf(-rotSpeed);
-            dirY = odx * sinf(-rotSpeed) + dirY * cosf(-rotSpeed);
-            planeX = planeX * cosf(-rotSpeed) - planeY * sinf(-rotSpeed);
-            planeY = opx * sinf(-rotSpeed) + planeY * cosf(-rotSpeed);
-        }
-
-        bool upNow = nbUpPressed();
-        if (upNow && !upLock && jumpZ == 0.0f) {
-            upLock = true; jumpVel = 0.14f;
-            bhopCombo = (now - landTime < 380) ? min(5, bhopCombo + 1) : 1;
-            nbSfx("jump", 600 + bhopCombo * 120, 25);
-        } else if (!upNow) upLock = false;
-
-        if (jumpZ > 0.0f || jumpVel != 0.0f) {
-            jumpZ += jumpVel; jumpVel -= 0.018f;
-            if (jumpZ <= 0.0f) { jumpZ = 0.0f; jumpVel = 0.0f; landTime = now; }
-        } else if (now - landTime > 420) bhopCombo = 0;
-
-        float moveSpeed = 0.085f + (bhopCombo * 0.022f);
-        if (nbOkHeld()) {
-            float nx = posX + dirX * moveSpeed, ny = posY + dirY * moveSpeed;
-            uint8_t cx = worldMap[(int)nx][(int)posY], cy = worldMap[(int)posX][(int)ny];
-            if (cx == 0 || cx == 4) posX = nx;
-            if (cy == 0 || cy == 4) posY = ny;
-        }
-
         inSafeZone = (worldMap[(int)posX][(int)posY] == 4);
-        float nearest = 99.0f;
+        float nearD = 99.0f;
         for (int i = 0; i < MAX_BOTS; i++) {
-            if (!bots[i].active) continue;
-            float dx = posX - bots[i].x, dy = posY - bots[i].y;
-            float dist = sqrtf(dx * dx + dy * dy);
-            if (dist < nearest) nearest = dist;
-            float spd = bots[i].speed + min(0.025f, surviveSec * 0.0003f);
-            if (inSafeZone) { dx = -dx; dy = -dy; }
-            if (dist > 0.05f) {
-                float vx = (dx / dist) * spd, vy = (dy / dist) * spd;
-                if (worldMap[(int)(bots[i].x + vx)][(int)bots[i].y] == 0) bots[i].x += vx;
-                if (worldMap[(int)bots[i].x][(int)(bots[i].y + vy)] == 0) bots[i].y += vy;
+            float dx = posX - bots[i].x, dy = posY - bots[i].y, d = sqrtf(dx * dx + dy * dy); if (d < nearD) nearD = d;
+            float bSpd = bots[i].speed + min(0.028f, surviveSec * 0.0003f); if (inSafeZone) { dx = -dx; dy = -dy; }
+            if (d > 0.05f) {
+                float vx = (dx / d) * bSpd, vy = (dy / d) * bSpd;
+                bool mx = (worldMap[(int)(bots[i].x + vx)][(int)bots[i].y] == 0), my = (worldMap[(int)bots[i].x][(int)(bots[i].y + vy)] == 0);
+                if (mx) bots[i].x += vx; if (my) bots[i].y += vy;
+                if (!mx && my) bots[i].y += (vy >= 0 ? bSpd * 0.5f : -bSpd * 0.5f);
+                if (!my && mx) bots[i].x += (vx >= 0 ? bSpd * 0.5f : -bSpd * 0.5f);
             }
-            if (dist < 0.45f && !inSafeZone) {
-                nbState = NB_OVER; nbSfx("jumpscare", 180, 350);
-                spr.fillSprite(NB_DARKRED);
-                drawNextbotSprite(bots[i].type, tftWidth / 2 - 36, 8, 72, 72);
-                spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_DARKRED);
-                spr.setCursor(tftWidth / 2 - 42, tftHeight - 28); spr.print("BAN DA BI BAT!");
-                spr.setTextColor(NB_YELLOW, NB_DARKRED);
-                spr.setCursor(tftWidth / 2 - 48, tftHeight - 16); spr.printf("SONG SOT: %d GIAY", surviveSec);
-                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
-                break;
+            if (d < 0.48f && !inSafeZone) {
+                nbState = NB_OVER; nbSfx("jumpscare", 180, 350); spr.fillSprite(NB_DARKRED); drawBot(bots[i].type, tftWidth / 2 - 36, 8, 72, 72);
+                spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight - 28); spr.print("BAN DA BI BAT!");
+                spr.setTextColor(NB_YELLOW, NB_DARKRED); spr.setCursor(tftWidth / 2 - 48, tftHeight - 16); spr.printf("SONG SOT: %d GIAY", surviveSec);
+                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); break;
             }
         }
-        if (nbState == NB_PLAY && nearest < 4.5f && !inSafeZone && (now - lastWarnBeep > (unsigned long)(nearest * 150))) {
-            lastWarnBeep = now; nbSfx("alert", 320, 20);
-        }
-        if (nbState == NB_PLAY) renderNextbot3D();
+        if (nbState == NB_PLAY && nearD < 4.8f && !inSafeZone && (now - lastBeep > (unsigned long)(nearD * 150))) { lastBeep = now; nbSfx("alert", 320, 20); }
+        if (nbState == NB_PLAY) render3D();
         delay(16);
     }
 }
