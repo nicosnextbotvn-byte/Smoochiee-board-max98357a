@@ -27,30 +27,31 @@
 // 0:Duong, 1:Tuong gach, 2:Ke go, 3:Cot da, 4:Safe Zone
 static const uint8_t worldMap[MAP_SIZE][MAP_SIZE] = {
     {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-    {1,4,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,4,1},
-    {1,0,0,3,0,0,3,0,1,0,2,2,2,2,0,1,0,3,0,0,3,0,0,1},
+    {1,4,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,4,1},
     {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,3,0,0,3,0,1,0,2,2,2,2,0,1,0,2,2,0,2,2,0,1},
-    {1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,2,2,0,2,2,0,1},
-    {1,1,1,0,0,1,1,1,1,1,0,0,0,0,1,1,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,1,1,0,1,1,0,1},
-    {1,0,2,2,2,0,1,0,0,0,0,3,3,0,0,0,0,1,4,0,0,1,0,1},
-    {1,0,0,0,0,0,1,0,4,0,0,0,0,0,0,0,0,1,1,1,0,1,0,1},
-    {1,0,2,2,2,0,1,1,1,0,1,1,0,1,1,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,3,0,0,0,1},
-    {1,1,0,1,1,1,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0,1,1,1},
-    {1,0,0,0,0,1,0,2,2,0,0,4,0,2,2,0,3,0,0,3,0,0,0,1},
-    {1,0,3,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,3,0,1},
-    {1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,0,1,1,0,0,0,1},
-    {1,1,1,0,1,1,1,0,3,0,0,0,0,3,0,1,0,0,0,1,0,1,1,1},
-    {1,0,0,0,0,0,0,0,0,0,2,2,2,0,0,0,0,2,0,0,0,0,0,1},
-    {1,0,2,2,0,2,2,0,1,0,0,0,0,0,1,0,0,2,0,2,2,2,0,1},
-    {1,0,2,2,0,2,2,0,1,0,2,2,2,0,1,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,3,0,0,0,1},
-    {1,0,3,0,0,3,0,0,1,0,0,3,0,0,1,0,0,0,0,0,0,3,0,1},
-    {1,4,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,4,1},
+    {1,0,0,3,3,0,0,2,2,2,0,0,0,0,2,2,2,0,0,3,3,0,0,1},
+    {1,0,0,3,3,0,0,2,0,0,0,0,0,0,0,0,2,0,0,3,3,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,0,1,1,0,0,2,2,0,0,0,0,2,2,0,0,1,1,0,1,1,1},
+    {1,0,0,0,0,1,0,0,2,2,0,0,0,0,2,2,0,0,1,0,0,0,0,1},
+    {1,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,1},
+    {1,0,0,0,0,1,0,0,0,0,1,4,4,1,0,0,0,0,1,0,0,0,0,1},
+    {1,1,1,0,1,1,0,0,0,0,1,0,0,1,0,0,0,0,1,1,0,1,1,1},
+    {1,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,1},
+    {1,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,1},
+    {1,0,2,0,0,0,0,3,0,0,2,2,2,2,0,0,3,0,0,0,0,2,0,1},
+    {1,0,2,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,2,0,1},
+    {1,0,0,0,0,1,1,0,1,1,2,0,0,2,1,1,0,1,1,0,0,0,0,1},
+    {1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
+    {1,0,3,3,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,3,3,0,1},
+    {1,0,3,3,0,0,2,2,2,0,0,3,3,0,0,2,2,2,0,0,3,3,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,4,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,4,1},
     {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
 };
+
 
 struct Nextbot { float x, y; int type; float speed; bool active; };
 enum NbState { NB_START, NB_PLAY, NB_PAUSE, NB_OVER };
@@ -88,23 +89,48 @@ static uint16_t shadeCol(uint16_t col, float d, bool dark) {
     return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
 
-static void drawBot(int t, int x0, int y0, int w, int h) {
-    if (w < 2 || h < 2) return;
-    uint16_t bg = (t==0)?0x18E3:(t==1)?NB_DARKRED:(t==2)?NB_BLUE:NB_WHITE;
-    uint16_t bd = (t==0)?NB_DARKRED:(t==1)?NB_RED:(t==2)?NB_CYAN:NB_GRAY;
-    uint16_t eye = (t==1)?NB_YELLOW:(t==3)?NB_BLACK:NB_WHITE;
-    spr.fillRect(x0, y0, w, h, bg); spr.drawRect(x0, y0, w, h, bd);
-    int ew = max(2, w / 4), eh = max(2, h / 5);
-    spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, eye);
-    spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, eye);
-    spr.fillRect(x0 + w / 4, y0 + (h * 2) / 3, w / 2, max(2, h / 6), (t == 1) ? NB_WHITE : NB_BLACK);
+static void drawNextbotSprite(int type, int x0, int y0, int w, int h) {
+    if (w < 3 || h < 3) return;
+    if (type == 0) { // OBUNGA
+        spr.fillRect(x0, y0, w, h, 0x18E3); spr.drawRect(x0, y0, w, h, NB_DARKRED);
+        int ew = max(2, w / 4), eh = max(2, h / 4);
+        spr.fillRect(x0 + w / 6, y0 + h / 5, ew, eh, NB_WHITE);
+        spr.fillRect(x0 + w - w / 6 - ew, y0 + h / 5, ew, eh, NB_WHITE);
+        spr.fillRect(x0 + w / 6 + ew / 3, y0 + h / 5 + eh / 3, max(1, ew / 3), max(1, eh / 3), NB_BLACK);
+        spr.fillRect(x0 + w - w / 6 - ew + ew / 3, y0 + h / 5 + eh / 3, max(1, ew / 3), max(1, eh / 3), NB_BLACK);
+        spr.fillRect(x0 + w / 4, y0 + (h * 3) / 5, w / 2, max(2, h / 4), NB_BLACK);
+    } else if (type == 1) { // ANGRY MUNCI
+        spr.fillRect(x0, y0, w, h, NB_DARKRED); spr.drawRect(x0, y0, w, h, NB_RED);
+        int ew = max(2, w / 4), eh = max(2, h / 6);
+        spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, NB_YELLOW);
+        spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, NB_YELLOW);
+        spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_WHITE);
+    } else if (type == 2) { // SANIC
+        spr.fillRect(x0, y0 + h / 6, w, (h * 5) / 6, NB_BLUE);
+        spr.fillRect(x0 + w / 6, y0, (w * 2) / 3, h / 6, NB_BLUE);
+        spr.fillRect(x0 + w / 5, y0 + h / 3, (w * 3) / 5, max(2, h / 5), NB_WHITE);
+        spr.fillRect(x0 + w / 3, y0 + h / 3, max(1, w / 8), max(1, h / 6), NB_BLACK);
+        spr.fillRect(x0 + (w * 3) / 5, y0 + h / 3, max(1, w / 8), max(1, h / 6), NB_BLACK);
+        spr.fillRect(x0 + w / 4, y0 + (h * 2) / 3, w / 2, max(2, h / 6), NB_ORANGE);
+    } else { // IDIOT FACE
+        spr.fillRect(x0, y0, w, h, NB_WHITE); spr.drawRect(x0, y0, w, h, NB_BLACK);
+        int ew = max(2, w / 5), eh = max(2, h / 4);
+        spr.fillRect(x0 + w / 4, y0 + h / 5, ew, eh, NB_BLACK);
+        spr.fillRect(x0 + w - w / 4 - ew, y0 + h / 5, ew, eh, NB_BLACK);
+        spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_BLACK);
+        spr.fillRect(x0 + w / 4, y0 + (h * 3) / 5 + 1, w / 2, max(1, h / 8), NB_WHITE);
+    }
 }
-static void resetNb() {
+
+static void resetNextbotGame() {
     nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
-    jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0;
-    bots[0] = {20.5f, 20.5f, 0, 0.044f, true}; bots[1] = {20.5f, 3.5f, 1, 0.050f, true};
-    bots[2] = {3.5f, 20.5f, 2, 0.058f, true};  bots[3] = {12.5f, 15.5f, 3, 0.047f, true};
+    jumpZ = 0.0f; jumpVel = 0.0f; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0; inSafeZone = false;
+    bots[0] = {20.5f, 20.5f, 0, 0.044f, true};
+    bots[1] = {20.5f, 3.5f,  1, 0.050f, true};
+    bots[2] = {3.5f,  20.5f, 2, 0.058f, true};
+    bots[3] = {12.5f, 15.5f, 3, 0.047f, true};
 }
+
 
 static void render3D() {
     int vH = tftHeight - 12, pOff = (int)(jumpZ * 26.0f), hor = constrain(vH / 2 + pOff, 0, vH);
