@@ -69,7 +69,14 @@ static bool nbLeft()  { return check(PrevPress) || (digitalRead(39) == LOW); }
 static bool nbRight() { return check(NextPress) || (digitalRead(38) == LOW); }
 static bool nbUp()    { return check(UpPress)   || (digitalRead(41) == LOW); }
 static bool nbDown()  { return check(DownPress) || (digitalRead(40) == LOW); }
-static bool nbOk()    { return check(SelPress)  || (digitalRead(0) == LOW); }
+static bool nbOk() {
+    if (check(SelPress)) return true;
+    #if defined(SEL_BTN)
+    if (SEL_BTN >= 0 && digitalRead(SEL_BTN) == LOW) return true;
+    #endif
+    return (digitalRead(42) == LOW || digitalRead(0) == LOW);
+}
+
 static bool nbEsc()   {
     #if defined(ESC_BTN)
     if (ESC_BTN > 0 && digitalRead(ESC_BTN) == LOW) return true;
