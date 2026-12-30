@@ -173,53 +173,7 @@ static void resetNb() {
 
 
 
-static void render3D() {
-    int vH = tftHeight - 12, pOff = (int)(jumpZ * 26.0f), hor = constrain(vH / 2 + pOff, 0, vH);
-    spr.fillRect(0, 0, tftWidth, hor, NB_CEIL);
-    if (hor > 8) spr.fillRect(tftWidth / 2 - 28, hor / 3, 56, 2, 0x39E7);
-    spr.fillRect(0, hor, tftWidth, vH - hor, NB_FLOOR);
-    if (vH - hor > 18) { spr.fillRect(0, hor + (vH - hor) / 3, tftWidth, 2, 0x2965); spr.fillRect(0, hor + ((vH - hor) * 2) / 3, tftWidth, 3, 0x31A6); }
 
-    for (int x = 0; x < tftWidth; x++) {
-        float camX = 2.0f * x / (float)tftWidth - 1.0f, rDX = dirX + planeX * camX, rDY = dirY + planeY * camX;
-        int mX = (int)posX, mY = (int)posY, stX = (rDX < 0) ? -1 : 1, stY = (rDY < 0) ? -1 : 1, hit = 0, side = 0;
-        float dDX = (rDX == 0) ? 1e30f : fabs(1.0f / rDX), dDY = (rDY == 0) ? 1e30f : fabs(1.0f / rDY);
-        float sDX = (rDX < 0) ? (posX - mX) * dDX : (mX + 1.0f - posX) * dDX;
-        float sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
-        while (!hit) {
-            if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
-            if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
-            hit = worldMap[mX][mY];
-        }
-        float dist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY)); zBuffer[x] = dist;
-        float wX = (side == 0) ? (posY + dist * rDY) : (posX + dist * rDX); wX -= floorf(wX);
-        int tx = (int)(wX * 16.0f), lH = (int)(vH / dist);
-        int dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
-        if (len > 0) {
-        if (len > 0) {
-            uint16_t bc = NB_GRAY;
-            if (hit == 1) {
-                // Tường bao bãi đỗ xe: Gạch bê tông xám có đường chỉ vữa
-                bc = (tx == 0 || tx == 8) ? NB_DARKGRAY : 0x528A;
-            } else if (hit == 2) {
-                // Xe hơi đỗ: Thân xe xanh/đỏ + kính xe đen ở giữa + đèn pha vàng
-                bc = (tx >= 4 && tx <= 11) ? NB_BLACK : ((tx == 1 || tx == 14) ? NB_YELLOW : NB_BLUE);
-            } else if (hit == 3) {
-                // Cột trụ bãi xe: Bê tông xám trên, sọc phản quang vàng-đen ở chân cột
-                bc = (tx % 4 < 2) ? NB_YELLOW : NB_BLACK;
-            } else if (hit == 4) {
-                // Phòng Safe Zone: Xanh lá phát sáng + chữ thập trắng
-                bc = (tx >= 6 && tx <= 9) ? NB_WHITE : NB_GREEN;
-            } else if (hit == 5) {
-                // Cổng nn_mall chưa xây xong: Rào chắn công trường sọc chéo vàng-đen
-                bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_BLACK;
-            }
-
-            uint16_t col = shadeCol(bc, dist, side == 1);
-            spr.drawFastVLine(x, dS, len, col);
-
-            // Vẽ phân tầng chiều cao (Kính xe hơi / Cột bê tông nửa trên xám / Rào công trường)
-            if (len > 8 && dist < 12.0f) {
 static void render3D() {
     int vH = tftHeight - 12, pOff = (int)(jumpZ * 26.0f), hor = constrain(vH / 2 + pOff, 0, vH);
     spr.fillRect(0, 0, tftWidth, hor, 0x0842);
