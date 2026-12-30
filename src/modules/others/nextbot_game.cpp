@@ -24,7 +24,25 @@
 #define MAP_SIZE 24
 #define MAX_BOTS 4
 
-// 0:Duong, 1:Tuong gach, 2:Ke go, 3:Cot da, 4:Safe Zone
+// Bộ đệm lưu 4 ảnh Nextbot 32x32 (RGB565) nạp từ thẻ nhớ SD
+static uint16_t botTex[MAX_BOTS][32 * 32];
+static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
+
+static void loadBotImagesFromSD() {
+    for (int i = 0; i < MAX_BOTS; i++) {
+        String path = "/nextbot_img/bot" + String(i) + ".bin";
+        if (SD.exists(path)) {
+            File f = SD.open(path, FILE_READ);
+            if (f && f.size() >= 2048) { // 32 * 32 * 2 bytes = 2048 bytes
+                f.read((uint8_t*)botTex[i], 2048);
+                botTexLoaded[i] = true;
+            }
+            if (f) f.close();
+        }
+    }
+}
+
+// Bản đồ mô phỏng nn_mall (24x24): Sảnh trung tâm, 2 dãy gian hàng, hành lang chữ H & 4 Safe Zone
 static const uint8_t worldMap[MAP_SIZE][MAP_SIZE] = {
     {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
     {1,4,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,4,1},
@@ -97,37 +115,45 @@ static uint16_t shadeCol(uint16_t col, float d, bool dark) {
     return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
 
-static void drawBot(int type, int x0, int y0, int w, int h) {
-
+static void drawBot(int t, int x0, int y0, int w, int h) {
     if (w < 3 || h < 3) return;
-    if (type == 0) { // OBUNGA
+    // Nếu có ảnh thật trên thẻ nhớ SD -> Phóng to/thu nhỏ theo khoảng cách 3D
+    if (botTexLoaded[t]) {
+        int startX = max(0, x0), endX = min((int)tftWidth, x0 + w);
+        int startY = max(0, y0), endY = min((int)tftHeight - 12, y0 + h);
+        for (int py = startY; py < endY; py++) {
+            int ty = ((py - y0) * 32) / h;
+            for (int px = startX; px < endX; px++) {
+                int tx = ((px - x0) * 32) / w;
+                uint16_t col = botTex[t][ty * 32 + tx];
+                if (col != 0x0000) spr.drawPixel(px, py, col); // Màu đen 0x0000 làm nền trong suốt
+            }
+        }
+        return;
+    }
+    // Ảnh dự phòng mặc định nếu chưa chép file vào thẻ SD
+    if (t == 0) {
         spr.fillRect(x0, y0, w, h, 0x18E3); spr.drawRect(x0, y0, w, h, NB_DARKRED);
         int ew = max(2, w / 4), eh = max(2, h / 4);
         spr.fillRect(x0 + w / 6, y0 + h / 5, ew, eh, NB_WHITE);
         spr.fillRect(x0 + w - w / 6 - ew, y0 + h / 5, ew, eh, NB_WHITE);
-        spr.fillRect(x0 + w / 6 + ew / 3, y0 + h / 5 + eh / 3, max(1, ew / 3), max(1, eh / 3), NB_BLACK);
-        spr.fillRect(x0 + w - w / 6 - ew + ew / 3, y0 + h / 5 + eh / 3, max(1, ew / 3), max(1, eh / 3), NB_BLACK);
         spr.fillRect(x0 + w / 4, y0 + (h * 3) / 5, w / 2, max(2, h / 4), NB_BLACK);
-    } else if (type == 1) { // ANGRY MUNCI
+    } else if (t == 1) {
         spr.fillRect(x0, y0, w, h, NB_DARKRED); spr.drawRect(x0, y0, w, h, NB_RED);
         int ew = max(2, w / 4), eh = max(2, h / 6);
         spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, NB_YELLOW);
         spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, NB_YELLOW);
         spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_WHITE);
-    } else if (type == 2) { // SANIC
+    } else if (t == 2) {
         spr.fillRect(x0, y0 + h / 6, w, (h * 5) / 6, NB_BLUE);
-        spr.fillRect(x0 + w / 6, y0, (w * 2) / 3, h / 6, NB_BLUE);
         spr.fillRect(x0 + w / 5, y0 + h / 3, (w * 3) / 5, max(2, h / 5), NB_WHITE);
-        spr.fillRect(x0 + w / 3, y0 + h / 3, max(1, w / 8), max(1, h / 6), NB_BLACK);
-        spr.fillRect(x0 + (w * 3) / 5, y0 + h / 3, max(1, w / 8), max(1, h / 6), NB_BLACK);
         spr.fillRect(x0 + w / 4, y0 + (h * 2) / 3, w / 2, max(2, h / 6), NB_ORANGE);
-    } else { // IDIOT FACE
+    } else {
         spr.fillRect(x0, y0, w, h, NB_WHITE); spr.drawRect(x0, y0, w, h, NB_BLACK);
         int ew = max(2, w / 5), eh = max(2, h / 4);
         spr.fillRect(x0 + w / 4, y0 + h / 5, ew, eh, NB_BLACK);
         spr.fillRect(x0 + w - w / 4 - ew, y0 + h / 5, ew, eh, NB_BLACK);
         spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_BLACK);
-        spr.fillRect(x0 + w / 4, y0 + (h * 3) / 5 + 1, w / 2, max(1, h / 8), NB_WHITE);
     }
 }
 
@@ -200,6 +226,8 @@ static void render3D() {
 
 void nextbot_setup() {
     if (!sprReady) { spr.setColorDepth(16); spr.createSprite(tftWidth, tftHeight); sprReady = true; }
+    loadBotImagesFromSD();
+        if (!sprReady) { spr.setColorDepth(16); spr.createSprite(tftWidth, tftHeight); sprReady = true; }
     nbState = NB_START; spr.fillSprite(NB_BLACK); spr.fillRect(8, 6, tftWidth - 16, 20, NB_RED);
     spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_RED); spr.setCursor(tftWidth / 2 - 48, 12); spr.print("NICO'S NEXTBOTS 3D");
     spr.setTextColor(NB_WHITE, NB_BLACK);
@@ -228,7 +256,7 @@ void nextbot_loop() {
         if (nbState == NB_PAUSE) { if (check(SelPress)) { totalPaused += (now - pauseStart); nbState = NB_PLAY; } delay(15); continue; }
 
         surviveSec = (now - startTime - totalPaused) / 1000;
-        float rot = nbLeft() ? -0.14f : (nbRight() ? 0.14f : 0.0f);
+            float rot = nbLeft() ? -0.22f : (nbRight() ? 0.22f : 0.0f);
         if (rot != 0.0f) { float odx = dirX, opx = planeX; dirX = dirX * cosf(rot) - dirY * sinf(rot); dirY = odx * sinf(rot) + dirY * cosf(rot); planeX = planeX * cosf(rot) - planeY * sinf(rot); planeY = opx * sinf(rot) + planeY * cosf(rot); }
         bool up = nbUp();
         if (up && !upLk && jumpZ == 0.0f) { upLk = true; jumpVel = 0.14f; bhopCombo = (now - landTime < 380) ? min(5, bhopCombo + 1) : 1; nbSfx("jump", 600 + bhopCombo * 120, 25); }
