@@ -26,8 +26,8 @@
 #define MAP_W 816
 #define MAP_H 544
 #define PLOT_SIZE 136 // Thu gọn ô Plot vừa tầm nhìn màn hình Smoochiee (6x4 = 24 khu vực)
-#define MAX_PROPS   110
-#define MAX_SUPS    32
+#define MAX_PROPS   140
+#define MAX_SUPS    45
 #define MAX_STAFF   10
 
 enum State3008 { ST_START, ST_PLAY, ST_OVER };
@@ -128,10 +128,9 @@ static bool boxHit(float x1, float y1, int w1, int h1, float x2, float y2, int w
 
 // Sinh vật phẩm đúng chỗ: Medkit ở Khu Y Tế / Kệ, Đồ ăn ở Khu Nhà Ăn / Trên mặt bàn
 static void spawnSupply(int i) {
-    // 60% xuất hiện ngay trên mặt Bàn (0), Kệ (3) hoặc Khu Y tế; 40% trong các ô trưng bày (không rơi ngoài lối đi)
-    int candidates[30];
+    int candidates[100];
     int cCount = 0;
-    for (int p = 0; p < MAX_PROPS && cCount < 30; p++) {
+    for (int p = 0; p < MAX_PROPS && cCount < 100; p++) {
         if (props[p].active && (props[p].kind == 0 || props[p].kind == 3 || props[p].kind == 5)) {
             candidates[cCount++] = p;
         }
@@ -140,7 +139,6 @@ static void spawnSupply(int i) {
         int pick = candidates[random(cCount)];
         sups[i].x = props[pick].x + props[pick].w / 2.0f - 4;
         sups[i].y = props[pick].y + props[pick].h / 2.0f - 3;
-        // Nếu đặt trên Bàn ăn (kind == 0) -> 85% là Thịt viên / Nước; Nếu đặt trên Kệ/Tủ -> 65% là Medkit
         if (props[pick].kind == 0) sups[i].kind = (random(100) < 70) ? 1 : 2;
         else sups[i].kind = (random(100) < 65) ? 0 : 1;
     } else {
