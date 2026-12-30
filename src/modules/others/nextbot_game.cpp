@@ -248,7 +248,12 @@ static void render3D() {
     for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4) ? NB_GREEN : (worldMap[r][c] == 5) ? NB_ORANGE : (worldMap[r][c] == 2) ? NB_BLUE : NB_DARKGRAY);
     spr.fillRect(mmX + (int)posY, mmY + (int)posX, 2, 2, NB_YELLOW);
     for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED); }
-
+    float minD = 99.0f;
+    for (int i = 0; i < MAX_BOTS; i++) {
+        float d = sqrtf((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y));
+        if (d < minD) minD = d;
+    }
+    
     spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
     spr.setCursor(62, vH + 2); }
     if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.print("[SAFE ZONE]"); }
