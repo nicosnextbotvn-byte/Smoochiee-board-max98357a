@@ -70,12 +70,13 @@ static bool nbRight() { return check(NextPress) || (digitalRead(38) == LOW); }
 static bool nbUp()    { return check(UpPress)   || (digitalRead(41) == LOW); }
 static bool nbDown()  { return check(DownPress) || (digitalRead(40) == LOW); }
 static bool nbOk() {
-    if (check(SelPress)) return true;
+    if (SelPress) return true;
     #if defined(SEL_BTN)
     if (SEL_BTN >= 0 && digitalRead(SEL_BTN) == LOW) return true;
     #endif
-    return (digitalRead(42) == LOW || digitalRead(0) == LOW);
+    return (digitalRead(0) == LOW);
 }
+
 
 static bool nbEsc()   {
     #if defined(ESC_BTN)
@@ -131,14 +132,14 @@ static void drawBot(int type, int x0, int y0, int w, int h) {
 }
 
 static void resetNb() {
-
-    nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
-    jumpZ = 0.0f; jumpVel = 0.0f; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0; inSafeZone = false;
+    nbState = NB_PLAY; posX = 2.5f; posY = 2.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
+    jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0;
     bots[0] = {20.5f, 20.5f, 0, 0.044f, true};
     bots[1] = {20.5f, 3.5f,  1, 0.050f, true};
     bots[2] = {3.5f,  20.5f, 2, 0.058f, true};
     bots[3] = {12.5f, 15.5f, 3, 0.047f, true};
 }
+
 
 
 static void render3D() {
