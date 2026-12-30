@@ -105,6 +105,8 @@ static uint16_t shadeCol(uint16_t col, float d, bool dark) {
     float f = constrain((1.0f / (1.0f + d * d * 0.055f)) * (dark ? 0.74f : 1.0f), 0.1f, 1.0f);
     return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
+static uint16_t botTex[MAX_BOTS][32 * 32];
+static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
 
 static void drawBot(int t, int x0, int y0, int w, int h) {
     if (w < 3 || h < 3) return;
@@ -235,10 +237,10 @@ static void render3D() {
         int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
     for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4) ? NB_GREEN : (worldMap[r][c] == 5) ? NB_ORANGE : (worldMap[r][c] == 2) ? NB_BLUE : NB_DARKGRAY);
     spr.fillRect(mmX + (int)posY, mmY + (int)posX, 2, 2, NB_YELLOW);
-    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED);
+    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED); }
 
     spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
-    spr.setCursor(62, vH + 2);
+    spr.setCursor(62, vH + 2); }
     if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.print("[SAFE ZONE]"); }
     else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.printf("BHOP x%d!", bhopCombo); }
     else { spr.setTextColor(minD < 4.5f ? NB_RED : NB_GRAY, NB_BLACK); spr.printf("BOT:%.1fm", minD); }
