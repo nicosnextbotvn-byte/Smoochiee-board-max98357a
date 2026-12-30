@@ -11,6 +11,7 @@
 #include "modules/others/tururururu.h"
 #include "modules/others/fnaf_game.h"
 #include "modules/others/scp3008_game.h"
+#include "modules/others/nextbot_game.h"
 #include "modules/others/u2f.h"
 // Removed: #include "modules/others/timer.h"
 
@@ -20,7 +21,7 @@ void OthersMenu::optionsMenu() {
         {"Megalodon",    shark_setup                  },
         {"FNAF Game",    fnaf_setup                   },
         {"SCP-3008",     scp3008_setup                },
-        
+        {"Nextbots 3D",   nextbot_setup               },
 #if defined(HAS_MICROPHONE)
         {"Microphone",   [this]() { micMenu(); }      }, //@deveclipse
 #endif
