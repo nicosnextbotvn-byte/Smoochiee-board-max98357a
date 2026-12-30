@@ -21,54 +21,45 @@
 #define NB_DARKGRAY 0x2104
 #define NB_FLOOR 0x2124
 #define NB_CEIL 0x10A2
-#define MAP_SIZE 24
+#define MAP_SIZE 32
 #define MAX_BOTS 4
 
-// Bộ đệm lưu 4 ảnh Nextbot 32x32 (RGB565) nạp từ thẻ nhớ SD
-static uint16_t botTex[MAX_BOTS][32 * 32];
-static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
+// 0:Đường nhựa, 1:Tường bao bãi xe, 2:Xe hơi đỗ, 3:Cột bê tông, 4:Safe Zone, 5:Cổng nn_mall (Đang xây)
+static uint8_t worldMap[MAP_SIZE][MAP_SIZE];
 
-static void loadBotImagesFromSD() {
-    for (int i = 0; i < MAX_BOTS; i++) {
-        String path = "/nextbot_img/bot" + String(i) + ".bin";
-        if (SD.exists(path)) {
-            File f = SD.open(path, FILE_READ);
-            if (f && f.size() >= 2048) { // 32 * 32 * 2 bytes = 2048 bytes
-                f.read((uint8_t*)botTex[i], 2048);
-                botTexLoaded[i] = true;
-            }
-            if (f) f.close();
+static void generateParkingMap() {
+    memset(worldMap, 0, sizeof(worldMap));
+    for (int i = 0; i < MAP_SIZE; i++) {
+        worldMap[0][i] = worldMap[MAP_SIZE - 1][i] = 1;
+        worldMap[i][0] = worldMap[i][MAP_SIZE - 1] = 1;
+    }
+    // 1. Dựng các hàng cột trụ bê tông bãi đỗ xe (cách đều mỗi 5 ô)
+    for (int r = 5; r < MAP_SIZE - 5; r += 5) {
+        for (int c = 5; c < MAP_SIZE - 5; c += 5) {
+            worldMap[r][c] = 3;
         }
     }
-}
+    // 2. Xếp các dãy xe hơi đỗ giữa các hàng cột
+    for (int r = 5; r < MAP_SIZE - 6; r += 5) {
+        for (int c = 7; c < MAP_SIZE - 7; c += 5) {
+            worldMap[r][c] = 2;
+            worldMap[r][c + 1] = 2;
+        }
+    }
+    // 3. Xây cổng vào nn_mall (chưa xây xong - rào công trường sọc vàng đen) ở cạnh dưới bản đồ
+    for (int c = 11; c <= 20; c++) {
+        worldMap[MAP_SIZE - 4][c] = 1; // Tường khung Mall đang xây
+        worldMap[MAP_SIZE - 3][c] = 5; // Cổng rào công trường nn_mall
+    }
+    worldMap[MAP_SIZE - 4][15] = 5; // Cửa chính bị rào chắn chưa mở
+    worldMap[MAP_SIZE - 4][16] = 5;
 
-// Bản đồ mô phỏng nn_mall (24x24): Sảnh trung tâm, 2 dãy gian hàng, hành lang chữ H & 4 Safe Zone
-static const uint8_t worldMap[MAP_SIZE][MAP_SIZE] = {
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-    {1,4,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,4,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,3,3,0,0,2,2,2,0,0,0,0,2,2,2,0,0,3,3,0,0,1},
-    {1,0,0,3,3,0,0,2,0,0,0,0,0,0,0,0,2,0,0,3,3,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,1},
-    {1,1,1,0,1,1,0,0,2,2,0,0,0,0,2,2,0,0,1,1,0,1,1,1},
-    {1,0,0,0,0,1,0,0,2,2,0,0,0,0,2,2,0,0,1,0,0,0,0,1},
-    {1,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,1},
-    {1,0,0,0,0,1,0,0,0,0,1,4,4,1,0,0,0,0,1,0,0,0,0,1},
-    {1,1,1,0,1,1,0,0,0,0,1,0,0,1,0,0,0,0,1,1,0,1,1,1},
-    {1,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,1},
-    {1,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,0,1},
-    {1,0,2,0,0,0,0,3,0,0,2,2,2,2,0,0,3,0,0,0,0,2,0,1},
-    {1,0,2,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,2,0,1},
-    {1,0,0,0,0,1,1,0,1,1,2,0,0,2,1,1,0,1,1,0,0,0,0,1},
-    {1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
-    {1,0,3,3,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,3,3,0,1},
-    {1,0,3,3,0,0,2,2,2,0,0,3,3,0,0,2,2,2,0,0,3,3,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-    {1,4,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,4,1},
-    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
-};
+    // 4. Đặt 4 phòng Safe Zone (Trạm bảo vệ bãi xe) ở 4 góc chiến thuật
+    worldMap[1][1] = 4; worldMap[1][2] = 4;
+    worldMap[1][MAP_SIZE - 2] = 4; worldMap[1][MAP_SIZE - 3] = 4;
+    worldMap[MAP_SIZE - 2][1] = 4; worldMap[MAP_SIZE - 2][2] = 4;
+    worldMap[MAP_SIZE - 2][MAP_SIZE - 2] = 4; worldMap[MAP_SIZE - 2][MAP_SIZE - 3] = 4;
+}
 
 
 struct Nextbot { float x, y; int type; float speed; bool active; };
@@ -158,13 +149,15 @@ static void drawBot(int t, int x0, int y0, int w, int h) {
 }
 
 static void resetNb() {
-    nbState = NB_PLAY; posX = 2.5f; posY = 2.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
+    generateParkingMap();
+    nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
     jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0;
-    bots[0] = {20.5f, 20.5f, 0, 0.044f, true};
-    bots[1] = {20.5f, 3.5f,  1, 0.050f, true};
-    bots[2] = {3.5f,  20.5f, 2, 0.058f, true};
-    bots[3] = {12.5f, 15.5f, 3, 0.047f, true};
+    bots[0] = {28.5f, 28.5f, 0, 0.048f, true}; // Obunga
+    bots[1] = {28.5f, 4.5f,  1, 0.054f, true}; // Angry Munci
+    bots[2] = {4.5f,  28.5f, 2, 0.062f, true}; // Sanic
+    bots[3] = {16.5f, 16.5f, 3, 0.050f, true}; // Idiot Face
 }
+
 
 
 
@@ -191,11 +184,40 @@ static void render3D() {
         int tx = (int)(wX * 16.0f), lH = (int)(vH / dist);
         int dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
         if (len > 0) {
-            uint16_t bc = (hit == 2) ? ((tx % 4 == 0) ? NB_BROWN : NB_WOOD) : (hit == 3) ? ((tx % 3 == 0) ? 0x52AA : NB_GRAY) : (hit == 4) ? ((tx >= 6 && tx <= 9) ? NB_WHITE : NB_GREEN) : ((tx == 0 || tx == 8) ? 0x018B : NB_BLUE);
-            spr.drawFastVLine(x, dS, len, shadeCol(bc, dist, side == 1));
-            if (len > 10 && dist < 9.0f) { uint16_t lc = shadeCol((hit == 4) ? NB_WHITE : NB_BLACK, dist, true); spr.drawPixel(x, dS + len / 3, lc); spr.drawPixel(x, dS + (len * 2) / 3, lc); }
+        if (len > 0) {
+            uint16_t bc = NB_GRAY;
+            if (hit == 1) {
+                // Tường bao bãi đỗ xe: Gạch bê tông xám có đường chỉ vữa
+                bc = (tx == 0 || tx == 8) ? NB_DARKGRAY : 0x528A;
+            } else if (hit == 2) {
+                // Xe hơi đỗ: Thân xe xanh/đỏ + kính xe đen ở giữa + đèn pha vàng
+                bc = (tx >= 4 && tx <= 11) ? NB_BLACK : ((tx == 1 || tx == 14) ? NB_YELLOW : NB_BLUE);
+            } else if (hit == 3) {
+                // Cột trụ bãi xe: Bê tông xám trên, sọc phản quang vàng-đen ở chân cột
+                bc = (tx % 4 < 2) ? NB_YELLOW : NB_BLACK;
+            } else if (hit == 4) {
+                // Phòng Safe Zone: Xanh lá phát sáng + chữ thập trắng
+                bc = (tx >= 6 && tx <= 9) ? NB_WHITE : NB_GREEN;
+            } else if (hit == 5) {
+                // Cổng nn_mall chưa xây xong: Rào chắn công trường sọc chéo vàng-đen
+                bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_BLACK;
+            }
+
+            uint16_t col = shadeCol(bc, dist, side == 1);
+            spr.drawFastVLine(x, dS, len, col);
+
+            // Vẽ phân tầng chiều cao (Kính xe hơi / Cột bê tông nửa trên xám / Rào công trường)
+            if (len > 8 && dist < 12.0f) {
+                if (hit == 3) {
+                    // Nửa trên cột trụ là bê tông xám, nửa dưới là sơn phản quang
+                    spr.drawFastVLine(x, dS, len / 2, shadeCol(NB_GRAY, dist, side == 1));
+                } else if (hit == 5) {
+                    // Khoảng trống phía trên rào chắn công trường nhìn thấy bầu trời đêm
+                    spr.drawFastVLine(x, dS, len / 3, NB_CEIL);
+                }
+            }
         }
-    }
+
 
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
     for (int i = 0; i < MAX_BOTS; i++) dSq[i] = (posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y);
@@ -210,10 +232,10 @@ static void render3D() {
         }
     }
     if (minD < 3.8f && !inSafeZone && (millis() / 120) % 2 == 0) spr.drawRect(0, 0, tftWidth, vH, NB_RED);
-    int mmX = tftWidth - 51, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 50, 50, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 50, 50, NB_GRAY);
-    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.fillRect(mmX + c * 2, mmY + r * 2, 2, 2, (worldMap[r][c] == 4) ? NB_GREEN : (worldMap[r][c] == 2) ? NB_BROWN : NB_DARKGRAY);
-    spr.fillRect(mmX + (int)posY * 2, mmY + (int)posX * 2, 2, 2, NB_YELLOW);
-    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y * 2, mmY + (int)bots[i].x * 2, 2, 2, NB_RED);
+        int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
+    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4) ? NB_GREEN : (worldMap[r][c] == 5) ? NB_ORANGE : (worldMap[r][c] == 2) ? NB_BLUE : NB_DARKGRAY);
+    spr.fillRect(mmX + (int)posY, mmY + (int)posX, 2, 2, NB_YELLOW);
+    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED);
 
     spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
     spr.setCursor(62, vH + 2);
