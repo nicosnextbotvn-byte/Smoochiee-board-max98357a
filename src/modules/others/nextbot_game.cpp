@@ -129,8 +129,8 @@ static void drawBot(int t, int x0, int y0, int w, int h) {
             for (int px = startX; px < endX; px++) {
                 int tx = ((px - x0) * 32) / w;
                 uint16_t col = botTex[t][ty * 32 + tx];
+                col = (col >> 8) | (col << 8);
                 if (col != 0x0000) spr.drawPixel(px, py, col); // Màu đen 0x0000 làm nền trong suốt
-            }
         }
         return;
     }
