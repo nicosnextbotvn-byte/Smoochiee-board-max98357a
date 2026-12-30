@@ -107,6 +107,16 @@ static uint16_t shadeCol(uint16_t col, float d, bool dark) {
 }
 static uint16_t botTex[MAX_BOTS][32 * 32];
 static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
+static void loadBotImagesFromSD() {
+    for (int i = 0; i < MAX_BOTS; i++) {
+        String path = "/nextbot_img/bot" + String(i) + ".bin";
+        if (SD.exists(path)) {
+            File f = SD.open(path, FILE_READ);
+            if (f && f.size() >= 2048) { f.read((uint8_t*)botTex[i], 2048); botTexLoaded[i] = true; }
+            if (f) f.close();
+        }
+    }
+}
 
 static void drawBot(int t, int x0, int y0, int w, int h) {
     if (w < 3 || h < 3) return;
