@@ -192,7 +192,7 @@ void nextbot_loop() {
         if (nbState == NB_PAUSE) { if (check(SelPress)) { totalPaused += (now - pauseStart); nbState = NB_PLAY; } delay(15); continue; }
 
         surviveSec = (now - startTime - totalPaused) / 1000;
-        float rot = nbLeft() ? 0.14f : (nbRight() ? -0.14f : 0.0f);
+        float rot = nbLeft() ? -0.14f : (nbRight() ? 0.14f : 0.0f);
         if (rot != 0.0f) { float odx = dirX, opx = planeX; dirX = dirX * cosf(rot) - dirY * sinf(rot); dirY = odx * sinf(rot) + dirY * cosf(rot); planeX = planeX * cosf(rot) - planeY * sinf(rot); planeY = opx * sinf(rot) + planeY * cosf(rot); }
         bool up = nbUp();
         if (up && !upLk && jumpZ == 0.0f) { upLk = true; jumpVel = 0.14f; bhopCombo = (now - landTime < 380) ? min(5, bhopCombo + 1) : 1; nbSfx("jump", 600 + bhopCombo * 120, 25); }
