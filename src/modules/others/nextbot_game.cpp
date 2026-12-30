@@ -159,7 +159,7 @@ static void drawBot(int t, int x0, int y0, int w, int h) {
         spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_BLACK);
     }
 }
-
+}
 static void resetNb() {
     generateParkingMap();
     nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
