@@ -128,19 +128,46 @@ static bool boxHit(float x1, float y1, int w1, int h1, float x2, float y2, int w
 
 // Sinh vật phẩm đúng chỗ: Medkit ở Khu Y Tế / Kệ, Đồ ăn ở Khu Nhà Ăn / Trên mặt bàn
 static void spawnSupply(int i) {
-    int candidates[100];
-    int cCount = 0;
-    for (int p = 0; p < MAX_PROPS && cCount < 100; p++) {
-        if (props[p].active && (props[p].kind == 0 || props[p].kind == 3 || props[p].kind == 5)) {
-            candidates[cCount++] = p;
+    int medCandidates[40], medCount = 0;
+    int foodCandidates[40], foodCount = 0;
+    int otherCandidates[60], otherCount = 0;
+
+    for (int p = 0; p < MAX_PROPS; p++) {
+        if (!props[p].active) continue;
+        int col = constrain((int)(props[p].x + props[p].w / 2) / PLOT_SIZE, 0, 5);
+        int row = constrain((int)(props[p].y + props[p].h / 2) / PLOT_SIZE, 0, 3);
+        int theme = plotThemes[row * 6 + col];
+
+        // Kệ thuốc trong Khu Y Tế (theme == 5)
+        if (theme == 5 && props[p].kind == 3 && medCount < 40) {
+            medCandidates[medCount++] = p;
+        }
+        // Bàn trong Khu Nhà Ăn (theme == 1)
+        else if (theme == 1 && props[p].kind == 0 && foodCount < 40) {
+            foodCandidates[foodCount++] = p;
+        }
+        // Các bàn/kệ/tủ ở khu khác
+        else if ((props[p].kind == 0 || props[p].kind == 3 || props[p].kind == 5) && otherCount < 60) {
+            otherCandidates[otherCount++] = p;
         }
     }
-    if (cCount > 0) {
-        int pick = candidates[random(cCount)];
+
+    int pick = -1;
+    // 15 vật phẩm đầu tiên chia đều vào Khu Y Tế và Nhà Ăn
+    if (i < 8 && medCount > 0) {
+        pick = medCandidates[i % medCount];
+        sups[i].kind = 0; // 100% Hộp Y Tế (Medkit)
+    } else if (i < 18 && foodCount > 0) {
+        pick = foodCandidates[(i - 8) % foodCount];
+        sups[i].kind = (i % 2 == 0) ? 1 : 2; // 50% Thịt viên, 50% Nước uống
+    } else if (otherCount > 0) {
+        pick = otherCandidates[random(otherCount)];
+        sups[i].kind = random(3);
+    }
+
+    if (pick != -1) {
         sups[i].x = props[pick].x + props[pick].w / 2.0f - 4;
         sups[i].y = props[pick].y + props[pick].h / 2.0f - 3;
-        if (props[pick].kind == 0) sups[i].kind = (random(100) < 70) ? 1 : 2;
-        else sups[i].kind = (random(100) < 65) ? 0 : 1;
     } else {
         sups[i].x = random(30, MAP_W - 30);
         sups[i].y = random(30, MAP_H - 30);
@@ -302,6 +329,15 @@ static void render3008() {
         }
     }
 
+    // 1. Vẽ đồ vật (Bàn, kệ, giường...) TRƯỚC
+    for (int i = 0; i < MAX_PROPS; i++) {
+        if (!props[i].active || i == carriedIdx) continue;
+        int sx = (int)props[i].x - camX, sy = (int)props[i].y - camY + 14;
+        if (sx + props[i].w < -4 || sx > tftWidth + 4 || sy + props[i].h < 10 || sy > tftHeight - 6) continue;
+        drawPropSpr(props[i], sx, sy, (i == hoverIdx));
+    }
+
+    // 2. Vẽ vật phẩm (Medkit, Thịt viên, Nước) SAU để nổi lên trên mặt bàn/kệ!
     for (int i = 0; i < MAX_SUPS; i++) {
         if (!sups[i].active) continue;
         int sx = (int)sups[i].x - camX, sy = (int)sups[i].y - camY + 14;
@@ -309,13 +345,6 @@ static void render3008() {
         if (sups[i].kind == 0) { spr.fillRect(sx, sy, 9, 7, C_WHITE); spr.fillRect(sx + 4, sy + 1, 2, 5, C_RED); spr.fillRect(sx + 2, sy + 3, 5, 2, C_RED); }
         else if (sups[i].kind == 1) spr.fillCircle(sx + 4, sy + 4, 4, C_ORANGE);
         else spr.fillRect(sx + 1, sy, 5, 7, C_CYAN);
-    }
-
-    for (int i = 0; i < MAX_PROPS; i++) {
-        if (!props[i].active || i == carriedIdx) continue;
-        int sx = (int)props[i].x - camX, sy = (int)props[i].y - camY + 14;
-        if (sx + props[i].w < -4 || sx > tftWidth + 4 || sy + props[i].h < 10 || sy > tftHeight - 6) continue;
-        drawPropSpr(props[i], sx, sy, (i == hoverIdx));
     }
 
     for (int i = 0; i < MAX_STAFF; i++) {
