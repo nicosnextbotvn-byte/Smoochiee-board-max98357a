@@ -261,7 +261,6 @@ static void render3008() {
     int psx = (int)px - camX, psy = (int)py - camY + 14;
 
     spr.fillSprite(isNight ? C_BLACK : 0x3186);
-    for (int pyIdx = 0; pyIdx < 3; pyIdx++) {
     for (int pyIdx = 0; pyIdx < 4; pyIdx++) {
         for (int pxIdx = 0; pxIdx < 6; pxIdx++) {
             int sx = pxIdx * PLOT_SIZE + 12 - camX, sy = pyIdx * PLOT_SIZE + 12 - camY + 14;
