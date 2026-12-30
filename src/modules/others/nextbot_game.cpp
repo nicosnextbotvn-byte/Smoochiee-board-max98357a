@@ -69,6 +69,7 @@ static bool nbRight() { return check(NextPress) || (digitalRead(38) == LOW); }
 static bool nbUp()    { return check(UpPress)   || (digitalRead(41) == LOW); }
 static bool nbDown()  { return check(DownPress) || (digitalRead(40) == LOW); }
 static bool nbOk()    { return check(SelPress)  || (digitalRead(0) == LOW); }
+static bool nbEsc()   {
     #if defined(ESC_BTN)
     if (ESC_BTN > 0 && digitalRead(ESC_BTN) == LOW) return true;
     #endif
