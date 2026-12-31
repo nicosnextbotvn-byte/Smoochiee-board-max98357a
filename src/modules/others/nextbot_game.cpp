@@ -118,47 +118,52 @@ static void loadBotImagesFromSD() {
     }
 }
 
-static void drawBot(int t, int x0, int y0, int w, int h) {
+static void drawBot(int t, int x0, int y0, int w, int h, float dist) {
     if (w < 3 || h < 3) return;
-    // Nếu có ảnh thật trên thẻ nhớ SD -> Phóng to/thu nhỏ theo khoảng cách 3D
+    int sX = max(0, x0), eX = min((int)tftWidth, x0 + w);
+    int sY = max(0, y0), eY = min((int)tftHeight - 12, y0 + h);
+
     if (botTexLoaded[t]) {
-        int startX = max(0, x0), endX = min((int)tftWidth, x0 + w);
-        int startY = max(0, y0), endY = min((int)tftHeight - 12, y0 + h);
-        for (int py = startY; py < endY; py++) {
-            int ty = ((py - y0) * 32) / h;
-            for (int px = startX; px < endX; px++) {
-                int tx = ((px - x0) * 32) / w;
+        for (int px = sX; px < eX; px++) {
+            if (dist >= zBuffer[px]) continue; // Cột này bị xe hơi/tường che khuất -> Không vẽ!
+            int tx = ((px - x0) * 32) / w;
+            for (int py = sY; py < eY; py++) {
+                int ty = ((py - y0) * 32) / h;
                 uint16_t col = botTex[t][ty * 32 + tx];
                 col = (col >> 8) | (col << 8);
-                if (col != 0x0000) spr.drawPixel(px, py, col); // Màu đen 0x0000 làm nền trong suốt
+                if (col != 0x0000) spr.drawPixel(px, py, col);
+            }
         }
         return;
     }
-    // Ảnh dự phòng mặc định nếu chưa chép file vào thẻ SD
+
+    // Vẽ bot mặc định (nếu chưa có file trên SD) cũng kiểm tra che khuất theo zBuffer
+    int midX = constrain(x0 + w / 2, 0, tftWidth - 1);
+    if (dist >= zBuffer[midX]) return;
+    int drawH = eY - sY;
+    if (drawH <= 0) return;
+
     if (t == 0) {
-        spr.fillRect(x0, y0, w, h, 0x18E3); spr.drawRect(x0, y0, w, h, NB_DARKRED);
+        spr.fillRect(sX, sY, eX - sX, drawH, 0x18E3);
         int ew = max(2, w / 4), eh = max(2, h / 4);
         spr.fillRect(x0 + w / 6, y0 + h / 5, ew, eh, NB_WHITE);
         spr.fillRect(x0 + w - w / 6 - ew, y0 + h / 5, ew, eh, NB_WHITE);
-        spr.fillRect(x0 + w / 4, y0 + (h * 3) / 5, w / 2, max(2, h / 4), NB_BLACK);
     } else if (t == 1) {
-        spr.fillRect(x0, y0, w, h, NB_DARKRED); spr.drawRect(x0, y0, w, h, NB_RED);
+        spr.fillRect(sX, sY, eX - sX, drawH, NB_DARKRED);
         int ew = max(2, w / 4), eh = max(2, h / 6);
         spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, NB_YELLOW);
         spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, NB_YELLOW);
-        spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_WHITE);
     } else if (t == 2) {
-        spr.fillRect(x0, y0 + h / 6, w, (h * 5) / 6, NB_BLUE);
+        spr.fillRect(sX, sY, eX - sX, drawH, NB_BLUE);
         spr.fillRect(x0 + w / 5, y0 + h / 3, (w * 3) / 5, max(2, h / 5), NB_WHITE);
-        spr.fillRect(x0 + w / 4, y0 + (h * 2) / 3, w / 2, max(2, h / 6), NB_ORANGE);
     } else {
-        spr.fillRect(x0, y0, w, h, NB_WHITE); spr.drawRect(x0, y0, w, h, NB_BLACK);
+        spr.fillRect(sX, sY, eX - sX, drawH, NB_WHITE);
         int ew = max(2, w / 5), eh = max(2, h / 4);
         spr.fillRect(x0 + w / 4, y0 + h / 5, ew, eh, NB_BLACK);
         spr.fillRect(x0 + w - w / 4 - ew, y0 + h / 5, ew, eh, NB_BLACK);
-        spr.fillRect(x0 + w / 5, y0 + (h * 3) / 5, (w * 3) / 5, max(2, h / 4), NB_BLACK);
     }
 }
+
 }
 static void resetNb() {
     generateParkingMap();
@@ -228,20 +233,18 @@ static void render3D() {
         float d = sqrtf(dSq[i]); if (d < minD) minD = d;
     }
     for (int i = 0; i < MAX_BOTS - 1; i++) for (int j = i + 1; j < MAX_BOTS; j++) if (dSq[ord[i]] < dSq[ord[j]]) { int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
-        for (int i = 0; i < MAX_BOTS; i++) {
+    for (int i = 0; i < MAX_BOTS; i++) {
         int id = ord[i];
         float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
         float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
         if (ty > 0.15f && ty < 18.0f) {
             int scX = (int)((tftWidth / 2) * (1 + tx / ty));
             int sH = abs((int)(vH / ty));
-            int floorY = vH / 2 + sH / 2 + pOff; // Vị trí mặt đường tại khoảng cách ty
-            int dY = floorY - sH;                // Đặt đáy ảnh bot chạm đúng mặt đường
-            if (ty < zBuffer[constrain(scX, 0, tftWidth - 1)] && min(vH - dY, sH) > 0) {
-                drawBot(bots[id].type, scX - sH / 2, max(0, dY), sH, min(vH - dY, sH));
-            }
+            int dY = vH / 2 - sH / 2 + pOff; // Đặt bot đứng thẳng trên mặt đường
+            drawBot(bots[id].type, scX - sH / 2, dY, sH, sH, ty);
         }
     }
+
 
 
     // Minimap 32x32 siêu nhẹ
