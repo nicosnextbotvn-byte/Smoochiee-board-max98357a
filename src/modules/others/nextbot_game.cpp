@@ -235,13 +235,26 @@ static void render3D() {
         if (rampHit && (!hit || rampDist < dist)) {
             int rLH = (int)(vH / rampDist);
             int rBottom = min(vH - 1, rLH / 2 + vH / 2 + pOff);
-            int rHeight = max(2, (int)(rLH * rampFrac));
+            int rHeight = max(4, (int)(rLH * rampFrac));
             int rTop = max(0, rBottom - rHeight);
-            uint16_t rCol = ((int)(rampDist * 3) % 2 == 0) ? 0x4208 : NB_YELLOW;
-            spr.fillRect(x, rTop, 2, rBottom - rTop, shadeCol(rCol, rampDist, side == 1, 1.0f));
+            int drawLen = rBottom - rTop;
+
+            if (drawLen > 0) {
+                // 1. Vẽ thân cầu thang/dốc màu bê tông xám tối để làm nền
+                spr.fillRect(x, rTop, 2, drawLen, shadeCol(0x3186, rampDist, side == 1, 1.0f));
+
+                // 2. Vẽ mép trên cùng sáng rực (Cyan nếu đi lên Tầng 2, Cam nếu đi xuống Tầng 1) để thấy rõ độ dốc!
+                uint16_t edgeCol = (currentFloor == 0) ? NB_CYAN : NB_ORANGE;
+                spr.fillRect(x, rTop, 2, 2, shadeCol(edgeCol, rampDist, false, 1.2f));
+
+                // 3. Kẻ các bậc thang / vạch gờ ngang chia đều theo chiều cao để tạo cảm giác leo bậc 3D
+                int stepGap = max(3, rLH / 6);
+                for (int sy = rTop + stepGap; sy < rBottom; sy += stepGap) {
+                    spr.drawFastHLine(x, sy, 2, shadeCol(NB_YELLOW, rampDist, true, 1.0f));
+                }
+            }
         }
-        
-    }
+
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
     for (int i = 0; i < MAX_BOTS; i++) {
         dSq[i] = (bots[i].floor == currentFloor) ? ((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y)) : 9999.0f;
