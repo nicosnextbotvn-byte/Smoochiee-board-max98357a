@@ -130,18 +130,25 @@ static void buildDualFloorMap() {
     worldMap[1][18][23] = 8;
 }
 
-static uint16_t shadeCol(uint16_t col, float d, bool dark, float camX) {
-    // Tinh do sang chum tia den pin chieu tap trung vao tam man hinh (camX gan 0)
-    float spot = 1.0f - fabsf(camX) * 2.1f; // Ngoai vung tam -> spot <= 0 (toi thui!)
+// Nhận thêm tọa độ khoảng cách tới tâm màn hình (distFromCenter: 0.0 ở tâm -> 1.0 ở rìa)
+static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
-    if (flashlightOn) {
-        if (spot > 0.0f) f = (1.35f / (1.0f + d * d * 0.055f)) * spot;
-    } else if (!blackout) {
-        f = 0.18f / (1.0f + d * d * 0.08f); // Tat den pin thi nhin mo mo xung quanh
+    if (!blackout) {
+        // TRỜI SÁNG: Hiển thị bình thường toàn màn hình như bản cũ!
+        f = 1.0f / (1.0f + d * d * 0.035f);
+        if (flashlightOn && (normX * normX + normY * normY < 0.25f)) f *= 1.25f; // Bật đèn lúc sáng thì tâm sáng hơn chút
+    } else {
+        // MẤT ĐIỆN: Tối sầm toàn bộ, chỉ sáng bên trong VÒNG TRÒN đèn pin quanh tâm (+)
+        float rSq = normX * normX + normY * normY; // Bán kính bình phương tính từ tâm màn hình
+        if (flashlightOn && rSq < 0.32f) {
+            float circleFalloff = 1.0f - (rSq / 0.32f); // Sáng mạnh ở tâm vòng tròn, mờ dần ra viền tròn
+            f = (1.35f / (1.0f + d * d * 0.06f)) * circleFalloff;
+        } else {
+            f = 0.04f; // Ngoài vòng tròn (hoặc khi tắt đèn): Tối như lúc chưa bật đèn!
+        }
     }
     if (dark) f *= 0.78f;
-    f = constrain(f, 0.0f, 1.0f);
-    if (f <= 0.01f) return NB_BLACK;
+    f = constrain(f, blackout ? 0.03f : 0.14f, 1.0f);
     return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
 
@@ -184,13 +191,14 @@ static void render3D() {
     int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f);
     int hor = constrain(vH / 2 + pOff, 0, vH);
 
-    // Nen toi thui ngoai vung chieu sang cua den pin
-    spr.fillSprite(NB_BLACK);
-    if (flashlightOn) {
-        // Vung sang hinh tron/elip nhe ngay giua tam man hinh cho san va tran
-        int coneW = tftWidth / 2;
-        spr.fillRect(tftWidth / 2 - coneW / 2, 0, coneW, hor, blackout ? 0x0841 : 0x1082);
-        spr.fillRect(tftWidth / 2 - coneW / 2, hor, coneW, vH - hor, blackout ? 0x1082 : 0x2104);
+    // 1. Vẽ Trần & Sàn bình thường khi trời sáng; tối sầm khi mất điện
+    spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0000 : (currentFloor == 0 ? 0x18E3 : 0x1082));
+    spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? 0x0841 : (currentFloor == 0 ? 0x2945 : 0x3186));
+
+    // Nếu mất điện & đang bật đèn pin -> Vẽ quầng sáng VÒNG TRÒN trên mặt sàn/trần quanh tâm (+)
+    if (blackout && flashlightOn) {
+        spr.fillCircle(tftWidth / 2, vH / 2, vH / 2 - 4, 0x18E3);
+        spr.fillCircle(tftWidth / 2, vH / 2, vH / 3, 0x2945);
     }
 
     lookObj = 0; lookMX = -1; lookMY = -1;
@@ -243,8 +251,10 @@ static void render3D() {
                 else if (hit == 9) bc = ((tx >= 5 && tx <= 10)) ? NB_GREEN : NB_DARKGRAY;
                 else if (hit == 12) bc = (tx == 0 || tx == 7 || tx == 8 || tx == 15) ? NB_WHITE : NB_CYAN; // Cua kinh tu dong nn_mall
 
-                uint16_t shaded = shadeCol(bc, dist, side == 1, camX);
-                if (shaded != NB_BLACK) spr.fillRect(x, dS, 2, len, shaded);
+                // Vẽ cột tường theo từng đoạn dọc nhỏ hoặc truyền camX vào shadeCol
+                uint16_t shaded = shadeCol(bc, dist, side == 1, camX, 0.0f);
+                spr.fillRect(x, dS, 2, len, shaded);
+                
 
                 if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) {
                     uint16_t glow = (hit == 8) ? NB_YELLOW : NB_WHITE;
