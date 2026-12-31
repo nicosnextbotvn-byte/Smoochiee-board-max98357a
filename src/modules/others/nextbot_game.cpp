@@ -164,10 +164,10 @@ static void resetNb() {
     generateParkingMap();
     nbState = NB_PLAY; posX = 3.5f; posY = 3.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
     jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); totalPaused = 0; surviveSec = 0;
-    bots[0] = {28.5f, 28.5f, 0, 0.048f, true}; // Obunga
-    bots[1] = {28.5f, 4.5f,  1, 0.054f, true}; // Angry Munci
-    bots[2] = {4.5f,  28.5f, 2, 0.062f, true}; // Sanic
-    bots[3] = {16.5f, 16.5f, 3, 0.050f, true}; // Idiot Face
+    bots[0] = {28.5f, 28.5f, 0, 0.056f, true}; // Obunga
+    bots[1] = {28.5f, 4.5f,  1, 0.062f, true}; // Angry Munci
+    bots[2] = {4.5f,  28.5f, 2, 0.070f, true}; // Sanic
+    bots[3] = {16.5f, 16.5f, 3, 0.058f, true}; // Quandale
 }
 
 
@@ -228,15 +228,21 @@ static void render3D() {
         float d = sqrtf(dSq[i]); if (d < minD) minD = d;
     }
     for (int i = 0; i < MAX_BOTS - 1; i++) for (int j = i + 1; j < MAX_BOTS; j++) if (dSq[ord[i]] < dSq[ord[j]]) { int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
-    for (int i = 0; i < MAX_BOTS; i++) {
+        for (int i = 0; i < MAX_BOTS; i++) {
         int id = ord[i];
         float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
         float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
         if (ty > 0.15f && ty < 18.0f) {
-            int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)), dY = -sH / 2 + vH / 2 + pOff;
-            if (ty < zBuffer[constrain(scX, 0, tftWidth - 1)] && min(vH - dY, sH) > 0) drawBot(bots[id].type, scX - sH / 2, max(0, dY), sH, min(vH - dY, sH));
+            int scX = (int)((tftWidth / 2) * (1 + tx / ty));
+            int sH = abs((int)(vH / ty));
+            int floorY = vH / 2 + sH / 2 + pOff; // Vị trí mặt đường tại khoảng cách ty
+            int dY = floorY - sH;                // Đặt đáy ảnh bot chạm đúng mặt đường
+            if (ty < zBuffer[constrain(scX, 0, tftWidth - 1)] && min(vH - dY, sH) > 0) {
+                drawBot(bots[id].type, scX - sH / 2, max(0, dY), sH, min(vH - dY, sH));
+            }
         }
     }
+
 
     // Minimap 32x32 siêu nhẹ
     int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
@@ -303,16 +309,36 @@ void nextbot_loop() {
         }
         inSafeZone = (worldMap[(int)posX][(int)posY] == 4);
         float nearD = 99.0f;
+        static const float dir8X[8] = {1, -1, 0, 0, 0.707f, 0.707f, -0.707f, -0.707f};
+        static const float dir8Y[8] = {0, 0, 1, -1, 0.707f, -0.707f, 0.707f, -0.707f};
+
         for (int i = 0; i < MAX_BOTS; i++) {
-            float dx = posX - bots[i].x, dy = posY - bots[i].y, d = sqrtf(dx * dx + dy * dy); if (d < nearD) nearD = d;
-            float bSpd = bots[i].speed + min(0.028f, surviveSec * 0.0003f); if (inSafeZone) { dx = -dx; dy = -dy; }
+            float dx = posX - bots[i].x, dy = posY - bots[i].y, d = sqrtf(dx * dx + dy * dy);
+            if (d < nearD) nearD = d;
+            float bSpd = bots[i].speed + min(0.032f, surviveSec * 0.0004f);
+
             if (d > 0.05f) {
-                float vx = (dx / d) * bSpd, vy = (dy / d) * bSpd;
-                bool mx = (worldMap[(int)(bots[i].x + vx)][(int)bots[i].y] == 0), my = (worldMap[(int)bots[i].x][(int)(bots[i].y + vy)] == 0);
-                if (mx) bots[i].x += vx; if (my) bots[i].y += vy;
-                if (!mx && my) bots[i].y += (vy >= 0 ? bSpd * 0.5f : -bSpd * 0.5f);
-                if (!my && mx) bots[i].x += (vx >= 0 ? bSpd * 0.5f : -bSpd * 0.5f);
+                int bestDir = -1;
+                float bestScore = inSafeZone ? -9999.0f : 9999.0f;
+
+                // Quét 8 hướng xung quanh để chọn đường đi thoáng và ngắn nhất tới người chơi
+                for (int k = 0; k < 8; k++) {
+                    float nx = bots[i].x + dir8X[k] * bSpd;
+                    float ny = bots[i].y + dir8Y[k] * bSpd;
+                    if (worldMap[(int)nx][(int)ny] == 0) {
+                        float newDist = sqrtf((posX - nx) * (posX - nx) + (posY - ny) * (posY - ny));
+                        if ((!inSafeZone && newDist < bestScore) || (inSafeZone && newDist > bestScore)) {
+                            bestScore = newDist;
+                            bestDir = k;
+                        }
+                    }
+                }
+                if (bestDir != -1) {
+                    bots[i].x += dir8X[bestDir] * bSpd;
+                    bots[i].y += dir8Y[bestDir] * bSpd;
+                }
             }
+
             if (d < 0.48f && !inSafeZone) {
                 nbState = NB_OVER; nbSfx("jumpscare", 180, 350); spr.fillSprite(NB_DARKRED); drawBot(bots[i].type, tftWidth / 2 - 36, 8, 72, 72);
                 spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight - 28); spr.print("BAN DA BI BAT!");
@@ -320,6 +346,7 @@ void nextbot_loop() {
                 tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); break;
             }
         }
+
         if (nbState == NB_PLAY && nearD < 4.8f && !inSafeZone && (now - lastBeep > (unsigned long)(nearD * 150))) { lastBeep = now; nbSfx("alert", 320, 20); }
         if (nbState == NB_PLAY) render3D();
         delay(1);
