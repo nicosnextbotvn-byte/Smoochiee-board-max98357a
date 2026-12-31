@@ -254,7 +254,7 @@ static void render3D() {
                 }
             }
         }
-
+    }
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
     for (int i = 0; i < MAX_BOTS; i++) {
         dSq[i] = (bots[i].floor == currentFloor) ? ((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y)) : 9999.0f;
