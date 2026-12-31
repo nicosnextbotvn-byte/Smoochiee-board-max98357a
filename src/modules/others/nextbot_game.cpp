@@ -349,6 +349,8 @@ static void render3D() {
         }
     }
 
+    drawChaseStatic(minD, vH);
+
     int cx = tftWidth / 2, cy = vH / 2;
     spr.drawFastHLine(cx - 4, cy, 9, flashlightOn ? NB_WHITE : NB_GRAY);
     spr.drawFastVLine(cx, cy - 4, 9, flashlightOn ? NB_WHITE : NB_GRAY);
