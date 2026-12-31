@@ -498,13 +498,32 @@ void nextbot_loop() {
                 int bestDir = -1; float bestScore = inSafeZone ? -9999.0f : 9999.0f;
                 for (int k = 0; k < 8; k++) {
                     float nx = bots[i].x + dir8X[k] * bSpd, ny = bots[i].y + dir8Y[k] * bSpd;
-                    uint8_t bc = worldMap[currentFloor][(int)nx][(int)ny];
-                    if (bc == 0 || bc == 12) {
+                    int cellX = (int)nx, cellY = (int)ny;
+                    uint8_t bc = worldMap[currentFloor][cellX][cellY];
+                    bool canPushCar = (currentFloor == 0 && bc == 2 && !inSafeZone);
+                    if (bc == 0 || bc == 12 || canPushCar) {
                         float nd = sqrtf((posX - nx) * (posX - nx) + (posY - ny) * (posY - ny));
                         if ((!inSafeZone && nd < bestScore) || (inSafeZone && nd > bestScore)) { bestScore = nd; bestDir = k; }
                     }
                 }
-                if (bestDir != -1) { bots[i].x += dir8X[bestDir] * bSpd; bots[i].y += dir8Y[bestDir] * bSpd; }
+                if (bestDir != -1) {
+                    float nx = bots[i].x + dir8X[bestDir] * bSpd, ny = bots[i].y + dir8Y[bestDir] * bSpd;
+                    int cx = (int)nx, cy = (int)ny;
+                    if (currentFloor == 0 && worldMap[0][cx][cy] == 2) {
+                        int sx = (dir8X[bestDir] > 0.3f) ? 1 : ((dir8X[bestDir] < -0.3f) ? -1 : 0);
+                        int sy = (dir8Y[bestDir] > 0.3f) ? 1 : ((dir8Y[bestDir] < -0.3f) ? -1 : 0);
+                        int tx = cx + sx, ty = cy + sy;
+                        if (tx > 1 && tx < MAP_SIZE - 2 && ty > 1 && ty < MAP_SIZE - 2 && worldMap[0][tx][ty] == 0) {
+                            worldMap[0][tx][ty] = 2;
+                            worldMap[0][cx][cy] = 0;
+                            nbSfx("alert", 140, 60);
+                        } else {
+                            continue; // Xe bi ket tuong thi bot khong xuyen qua
+                        }
+                    }
+                    bots[i].x = nx; bots[i].y = ny;
+                }
+
             }
             if (d < 0.48f && !inSafeZone) {
                 nbState = NB_OVER; nbSfx("jumpscare", 180, 350); spr.fillSprite(NB_DARKRED);
