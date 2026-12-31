@@ -236,6 +236,7 @@ static void render3D() {
     }
     int shakeY = (!inSafeZone && minD < 3.2f) ? ((int)(fastRand() % 5) - 2) : 0;
     int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f) + shakeY;
+    int hor = constrain(vH / 2 + pOff, 0, vH);
 
     spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0841 : (currentFloor == 0 ? 0x2104 : 0x4228));
     spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? 0x1082 : (currentFloor == 0 ? 0x2945 : 0x52AA));
@@ -333,7 +334,7 @@ static void render3D() {
             }
         }
     }
-    int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
+     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS];
     for (int i = 0; i < MAX_BOTS; i++) {
         dSq[i] = (bots[i].floor == currentFloor) ? ((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y)) : 9999.0f;
         float d = sqrtf(dSq[i]); if (d < minD) minD = d;
