@@ -87,6 +87,7 @@ static void loadBotImagesFromSD() {
 }
 
 static void buildDualFloorMap() {
+static void buildDualFloorMap() {
     memset(worldMap, 0, sizeof(worldMap));
     for (int f = 0; f < 2; f++) {
         for (int i = 0; i < MAP_SIZE; i++) {
@@ -94,10 +95,21 @@ static void buildDualFloorMap() {
             worldMap[f][i][0] = worldMap[f][i][MAP_SIZE - 1] = (i % 7 == 4) ? 16 : 1;
         }
     }
+    // TANG 1: Cot be tong, dan xe o to day dac, coc tieu & thung hang kho
     for (int r = 6; r < MAP_SIZE - 6; r += 6) for (int c = 6; c < MAP_SIZE - 6; c += 6) worldMap[0][r][c] = 3;
-    for (int r = 6; r < MAP_SIZE - 8; r += 6) for (int c = 8; c < MAP_SIZE - 9; c += 6) { worldMap[0][r][c] = 2; worldMap[0][r][c + 1] = 2; }
-    for (int r = 10; r < 50; r += 12) { worldMap[0][r][2] = 18; worldMap[0][r + 2][2] = 17; }
+    for (int r = 6; r < MAP_SIZE - 8; r += 6) {
+        for (int c = 8; c < MAP_SIZE - 9; c += 6) {
+            if ((r + c) % 12 == 0) { worldMap[0][r][c] = 19; continue; } // Coc tieu chan cho
+            worldMap[0][r][c] = 2; worldMap[0][r][c + 1] = 2; // Than xe o to 2 o
+        }
+    }
+    for (int r = 10; r < 50; r += 10) {
+        worldMap[0][r][2] = 18; worldMap[0][r + 2][2] = 17;
+        worldMap[0][r][MAP_SIZE - 3] = 20; worldMap[0][r + 1][MAP_SIZE - 3] = 21; // Thung hang & Xe nang
+    }
+    for (int c = 10; c < 52; c += 8) { worldMap[0][28][c] = 19; worldMap[0][34][c] = 19; } // Hang coc tieu giua bai
 
+    // TANG 2: Tuong ngan shop & cua truot tu dong
     for (int r = 10; r < MAP_SIZE - 10; r++) {
         worldMap[1][r][20] = (r % 6 == 2) ? 16 : 1;
         worldMap[1][r][43] = (r % 6 == 4) ? 16 : 1;
@@ -106,26 +118,34 @@ static void buildDualFloorMap() {
     worldMap[1][16][20] = worldMap[1][17][20] = 12; worldMap[1][32][20] = worldMap[1][33][20] = 12; worldMap[1][50][20] = worldMap[1][51][20] = 12;
     worldMap[1][16][43] = worldMap[1][17][43] = 12; worldMap[1][32][43] = worldMap[1][33][43] = 12; worldMap[1][50][43] = worldMap[1][51][43] = 12;
 
+    // Noi that ben trong 3 khu shop Tang 2
     for (int r = 12; r < 22; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 13; worldMap[1][r][54] = worldMap[1][r][55] = 13; }
     for (int r = 26; r < 38; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 14; worldMap[1][r][54] = worldMap[1][r][55] = 14; }
-    for (int r = 44; r < 54; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 15; worldMap[1][r][54] = worldMap[1][r][55] = 15; }
-    for (int r = 14; r < MAP_SIZE - 14; r += 6) {
-        worldMap[1][r][26] = worldMap[1][r][37] = 3;
-        worldMap[1][r + 2][31] = 17; worldMap[1][r + 2][32] = 18;
+    for (int r = 44; r < 54; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 15; worldMap[1][r][54] = worldMap[1][r][55] = 15; worldMap[1][r][14] = 25; worldMap[1][r][49] = 25; }
+
+    // Trang tri day dac sanh chinh Tang 2 (Cot, Ghe bang, Chau cay, Thung rac, Ki-ot)
+    for (int r = 12; r < MAP_SIZE - 12; r += 6) {
+        worldMap[1][r][25] = worldMap[1][r][38] = 3;
+        worldMap[1][r][27] = 22; worldMap[1][r][36] = 22; // Chau cay xanh
+        worldMap[1][r + 2][31] = 17; worldMap[1][r + 2][32] = 17; // Ghe bang doi
+        worldMap[1][r + 2][29] = 23; // Thung rac
+        if (r % 12 == 0) { worldMap[1][r + 4][31] = 24; worldMap[1][r + 4][32] = 18; } // Bien quang cao + May ban nuoc
     }
 
+    // Con doc noi tang
     for (int r = 52; r <= 57; r++) {
         for (int c = 30; c <= 33; c++) { worldMap[0][r][c] = 10; worldMap[1][r][c] = 10; }
         worldMap[0][r][29] = worldMap[0][r][34] = 3; worldMap[1][r][29] = worldMap[1][r][34] = 3;
     }
 
+    // 2 Phong Safe Zone & 3 Hop cau dao dien
     for (int r = 1; r < 5; r++) for (int c = 1; c < 5; c++) worldMap[0][r][c] = (r == 4 || c == 4) ? 1 : 4;
     worldMap[0][4][2] = 6;
     for (int r = 1; r < 5; r++) for (int c = MAP_SIZE - 5; c < MAP_SIZE - 1; c++) worldMap[1][r][c] = (r == 4 || c == MAP_SIZE - 5) ? 1 : 4;
     worldMap[1][4][MAP_SIZE - 3] = 6;
-
     worldMap[0][12][18] = 8; worldMap[0][36][12] = 8; worldMap[1][20][31] = 8;
 }
+
 
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
@@ -285,7 +305,7 @@ static void render3D() {
             if (len > 0) {
                 uint16_t bc = NB_GRAY;
                 if (hit == 1 || hit == 16) bc = (currentFloor == 0) ? ((tx == 0 || tx == 8) ? 0x39E7 : 0x5AEB) : ((tx == 0 || tx == 8) ? 0xAD55 : NB_CREAM);
-                else if (hit == 2) bc = (currentFloor == 0) ? ((tx >= 4 && tx <= 11) ? 0x18E3 : NB_BLUE) : ((tx % 4 == 0) ? NB_BROWN : NB_WOOD);
+                
                  else if (hit == 3) {
                     // Thân cột bê tông xám sáng đặc 100% (tương phản rõ với nền tối)
                     bc = (tx == 0 || tx == 15) ? 0x4208 : 0x8410;
@@ -299,8 +319,22 @@ static void render3D() {
                 else if (hit == 15) bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_WHITE;
                 else if (hit == 17) bc = (tx == 1 || tx == 14) ? NB_DARKGRAY : NB_WOOD;
                 else if (hit == 18) bc = (tx >= 4 && tx <= 11) ? NB_CYAN : NB_RED;
-
+                else if (hit == 19) bc = ((tx / 3) % 2 == 0) ? NB_ORANGE : NB_WHITE; // Coc tieu giao thong cam-trang
+                else if (hit == 20) bc = (tx == 0 || tx == 15 || tx == 7) ? NB_BROWN : NB_WOOD; // Thung hang kho
+                else if (hit == 21) bc = (tx >= 5 && tx <= 10) ? NB_DARKGRAY : NB_YELLOW; // Xe nang Forklift
+                else if (hit == 22) bc = (tx >= 3 && tx <= 12) ? NB_GREEN : NB_BROWN; // Chau cay xanh
+                else if (hit == 23) bc = (tx >= 5 && tx <= 10) ? NB_BLACK : NB_GRAY; // Thung rac cong cong
+                else if (hit == 24) bc = (tx == 0 || tx == 15) ? NB_DARKGRAY : ((tx >= 3 && tx <= 12) ? NB_CYAN : NB_WHITE); // Bien quang cao ki-ot
+                else if (hit == 25) bc = (tx == 7 || tx == 8) ? NB_DARKGRAY : NB_CREAM; // Ban an khu am thuc
+                else if (hit == 2) {
+                    uint16_t carColors[4] = {NB_BLUE, NB_RED, NB_YELLOW, NB_CREAM};
+                    uint16_t body = carColors[(mX + mY) & 3];
+                    bc = (currentFloor == 0) ? ((tx >= 4 && tx <= 11) ? 0x18E3 : body) : ((tx % 4 == 0) ? NB_BROWN : NB_WOOD);
+                }
+                
                 spr.fillRect(x, dS, 2, len, shadeCol(bc, dist, side == 1, camX, 0.0f));
+                
+                
 
                 // Vẽ dải băng phản quang vàng - đen ở 1/3 dưới chân cột (không bao giờ xuyên thấu!)
                 if (hit == 3 && len > 6) {
@@ -314,10 +348,12 @@ static void render3D() {
                     uint16_t pCol = (tx == 4 || tx == 11) ? NB_BROWN : ((tx == 7 || tx == 8) ? NB_DARKRED : NB_OLDPOSTER);
                     spr.fillRect(x, pTop, 2, pH, shadeCol(pCol, dist, side == 1, camX, 0.0f));
                 }
-                if (hit == 17 && len > 6) {
+                                if ((hit == 2 || hit == 17 || hit == 19 || hit == 22 || hit == 23 || hit == 25) && len > 6) {
                     uint16_t sky = blackout ? 0x0841 : (currentFloor == 0 ? 0x2104 : 0x4228);
-                    spr.fillRect(x, dS, 2, (len * 2) / 3, sky);
-                }
+                    int cutRatio = (hit == 2 || hit == 22) ? 2 : 3; // Xe & chau cay cao 1/2, ghe/coc/thung rac cao 1/3
+                    spr.fillRect(x, dS, 2, (len * (cutRatio - 1)) / cutRatio, sky);
+                                }
+                
                 if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) {
                     uint16_t glow = (hit == 8) ? NB_YELLOW : NB_WHITE;
                     if (tx == 0 || tx == 15) spr.fillRect(x, dS, 2, len, glow);
