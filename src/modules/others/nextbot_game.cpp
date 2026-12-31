@@ -188,20 +188,29 @@ static void render3D() {
         float sDX = (rDX < 0) ? (posX - mX) * dDX : (mX + 1.0f - posX) * dDX;
         float sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
         int steps = 0;
+                int rampHit = 0; float rampDist = 0, rampFrac = 0;
         while (!hit && steps < 18) {
             if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
             if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
             uint8_t cell = worldMap[currentFloor][mX][mY];
-        
-            // San SafeZone (4), Cua mo (7) va Duong doc (10) cho phep nhin & di qua
+
+            if (cell == 10 && !rampHit) {
+                rampHit = 1;
+                rampDist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY));
+                rampFrac = constrain((mX - 22.0f) / 4.0f, 0.1f, 1.0f);
+                if (currentFloor == 1) rampFrac = 1.0f - rampFrac;
+            }
+
             if (cell != 0 && cell != 4 && cell != 7 && cell != 10) hit = cell;
             if (x == tftWidth / 2 && cell == 7 && (sDX < 2.2f || sDY < 2.2f)) { lookObj = 7; lookMX = mX; lookMY = mY; }
             steps++;
         }
+
         float dist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY));
         zBuffer[x] = zBuffer[x + 1] = dist;
         if (x == tftWidth / 2 && dist < 2.3f && (hit == 6 || hit == 8)) { lookObj = hit; lookMX = mX; lookMY = mY; }
-        if (!hit) continue;
+        if (!hit && !rampHit) continue;
+        
 
         float wX = (side == 0) ? (posY + dist * rDY) : (posX + dist * rDX); wX -= floorf(wX);
         int tx = (int)(wX * 16.0f), lH = (int)(vH / dist);
@@ -222,7 +231,16 @@ static void render3D() {
                 if (tx == 0 || tx == 15) spr.fillRect(x, dS, 2, len, glow);
                 spr.drawFastHLine(x, dS, 2, glow); spr.drawFastHLine(x, dE, 2, glow);
             }
+        }        
+        if (rampHit && (!hit || rampDist < dist)) {
+            int rLH = (int)(vH / rampDist);
+            int rBottom = min(vH - 1, rLH / 2 + vH / 2 + pOff);
+            int rHeight = max(2, (int)(rLH * rampFrac));
+            int rTop = max(0, rBottom - rHeight);
+            uint16_t rCol = ((int)(rampDist * 3) % 2 == 0) ? 0x4208 : NB_YELLOW;
+            spr.fillRect(x, rTop, 2, rBottom - rTop, shadeCol(rCol, rampDist, side == 1, 1.0f));
         }
+        
     }
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
     for (int i = 0; i < MAX_BOTS; i++) {
