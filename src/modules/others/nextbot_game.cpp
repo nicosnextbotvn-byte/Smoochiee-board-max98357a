@@ -88,7 +88,7 @@ static void buildSafeRoom(int r0, int c0, int doorSide) {
 }
 
 // 0:Trong, 1:Tuong, 2:Xe hoi/Thung hang, 3:Cot, 4:San SafeZone, 6:Cua Dong, 7:Cua Mo, 8:Hop Dien Hong, 9:Hop Dien Sua, 10:Duong Doc (Ramp)
-static uint8_t worldMap[2][MAP_SIZE][MAP_SIZE];
+
 static float playerZ = 0.0f; // 0.0 = Tang 1, 1.0 = Tang 2 (tang dan muot ma khi leo doc!)
 
 static void buildDualFloorMap() {
