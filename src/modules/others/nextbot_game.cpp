@@ -15,25 +15,28 @@
 #define NB_CYAN 0x07FF
 #define NB_YELLOW 0xFFE0
 #define NB_ORANGE 0xFD20
+#define NB_WOOD 0xA340
+#define NB_BROWN 0x8200
 #define NB_GRAY 0x6B4D
 #define NB_DARKGRAY 0x2104
 #define MAP_SIZE 32
 #define MAX_BOTS 4
 
-// 0:Duong, 1:Tuong bao, 2:Xe hoi, 3:Cot bai xe, 4:San SafeZone, 5:Cong nn_mall, 6:Cua Dong, 7:Cua Mo, 8:Hop Sua Dien
+// 0:Duong, 1:Tuong, 2:Xe hoi/Thung hang, 3:Cot, 4:San SafeZone, 6:Cua Dong, 7:Cua Mo, 8:Hop Dien Hong, 9:Hop Dien Da Sua, 10:Duong Doc Len/Xuong Tang
 static uint8_t worldMap[MAP_SIZE][MAP_SIZE];
 static uint16_t botTex[MAX_BOTS][32 * 32];
 static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
 
-struct Nextbot { float x, y; int type; float speed; bool active; };
+struct Nextbot { float x, y; int type; float speed; int floor; };
 enum NbState { NB_START, NB_PLAY, NB_OVER };
 static TFT_eSPI nbHost = TFT_eSPI();
 static TFT_eSprite spr = TFT_eSprite(&nbHost);
 static bool sprReady = false, inSafeZone = false, flashlightOn = true, blackout = false;
 static NbState nbState = NB_START;
-static float posX = 4.5f, posY = 4.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f;
+static int currentFloor = 0, fixedBoxes = 0; // 0: Bai do xe Tang 1, 1: Kho hang & Bai xe Tang 2
+static float posX = 6.5f, posY = 2.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f;
 static int bhopCombo = 0, surviveSec = 0, escHoldProg = 0, repairProg = 0, lookObj = 0, lookMX = -1, lookMY = -1;
-static unsigned long landTime = 0, startTime = 0, nextBlackoutTime = 0;
+static unsigned long landTime = 0, startTime = 0, nextBlackoutTime = 0, rampCooldown = 0;
 static Nextbot bots[MAX_BOTS];
 static float zBuffer[320];
 
@@ -77,36 +80,45 @@ static void buildSafeRoom(int r0, int c0, int doorSide) {
     for (int r = r0; r < r0 + 4; r++) {
         for (int c = c0; c < c0 + 4; c++) {
             if (r == r0 || r == r0 + 3 || c == c0 || c == c0 + 3) worldMap[r][c] = 1;
-            else worldMap[r][c] = 4; // Sàn phòng Safe Zone bên trong
+            else worldMap[r][c] = 4;
         }
     }
-    if (doorSide == 0) worldMap[r0 + 3][c0 + 1] = 6; // Cửa hướng xuống (6 = Đóng)
-    else worldMap[r0][c0 + 1] = 6;                   // Cửa hướng lên
+    if (doorSide == 0) worldMap[r0 + 3][c0 + 1] = 6;
+    else worldMap[r0][c0 + 1] = 6;
 }
 
-static void generateParkingMap() {
+static void buildFloorMap(int fl) {
+    currentFloor = fl;
     memset(worldMap, 0, sizeof(worldMap));
     for (int i = 0; i < MAP_SIZE; i++) {
         worldMap[0][i] = worldMap[MAP_SIZE - 1][i] = 1;
         worldMap[i][0] = worldMap[i][MAP_SIZE - 1] = 1;
     }
-    for (int r = 6; r < MAP_SIZE - 6; r += 5) {
-        for (int c = 6; c < MAP_SIZE - 6; c += 5) worldMap[r][c] = 3; // Cột trụ bãi xe
+    if (fl == 0) {
+        // TANG 1: Bai do xe lon + Duong doc xe len Tang 2 o canh duoi
+        for (int r = 6; r < MAP_SIZE - 6; r += 5) for (int c = 6; c < MAP_SIZE - 6; c += 5) worldMap[r][c] = 3;
+        for (int r = 6; r < MAP_SIZE - 7; r += 5) for (int c = 8; c < MAP_SIZE - 8; c += 5) { worldMap[r][c] = 2; worldMap[r][c + 1] = 2; }
+        // Duong doc (Ramp) cho xe len Tang 2 (o so 10)
+        for (int c = 13; c <= 18; c++) { worldMap[MAP_SIZE - 3][c] = 10; }
+        worldMap[MAP_SIZE - 3][12] = worldMap[MAP_SIZE - 3][19] = 1; // Lan can 2 ben doc
+        buildSafeRoom(1, 1, 0);
+        buildSafeRoom(MAP_SIZE - 6, MAP_SIZE - 6, 1);
+    } else {
+        // TANG 2: Khu Kho Hang & Bai Do Xe Tren Cao + Duong doc xuong Tang 1
+        for (int r = 5; r < MAP_SIZE - 5; r += 6) {
+            for (int c = 5; c < MAP_SIZE - 8; c += 6) {
+                worldMap[r][c] = 2; worldMap[r][c + 1] = 2; worldMap[r][c + 2] = 2; // Day thung hang / Container
+                worldMap[r + 1][c] = 3; // Cot kho hang
+            }
+        }
+        // Duong doc di xuong lai Tang 1
+        for (int c = 13; c <= 18; c++) { worldMap[MAP_SIZE - 3][c] = 10; }
+        worldMap[MAP_SIZE - 3][12] = worldMap[MAP_SIZE - 3][19] = 1;
+        buildSafeRoom(1, MAP_SIZE - 6, 0);
     }
-    for (int r = 6; r < MAP_SIZE - 7; r += 5) {
-        for (int c = 8; c < MAP_SIZE - 8; c += 5) { worldMap[r][c] = 2; worldMap[r][c + 1] = 2; } // Xe hơi
-    }
-    // Cổng vào nn_mall đang xây dở
-    for (int c = 11; c <= 20; c++) { worldMap[MAP_SIZE - 4][c] = 1; worldMap[MAP_SIZE - 3][c] = 5; }
-    worldMap[MAP_SIZE - 4][15] = worldMap[MAP_SIZE - 4][16] = 5;
-
-    // 2 Phòng Safe Zone kín có cửa đóng/mở giống Nico's Nextbots
-    buildSafeRoom(1, 1, 0);
-    buildSafeRoom(MAP_SIZE - 6, MAP_SIZE - 6, 1);
-
-    // 3 Hộp cầu dao sửa điện (hit == 8) gắn trên cột trụ ở 3 khu vực
-    worldMap[6][11] = 8;
-    worldMap[16][6] = 8;
+    // 3 Hop cau dao sua dien
+    worldMap[6][11] = (fixedBoxes >= 1 && blackout) ? 9 : 8;
+    worldMap[16][6] = (fixedBoxes >= 2 && blackout) ? 9 : 8;
     worldMap[16][21] = 8;
 }
 
@@ -120,16 +132,14 @@ static uint16_t shadeCol(uint16_t col, float d, bool dark, float beamBoost) {
 
 static void drawBot(int t, int x0, int y0, int w, int h, float dist) {
     if (w < 3 || h < 3) return;
-    int sX = max(0, x0), eX = min((int)tftWidth, x0 + w);
-    int sY = max(0, y0), eY = min((int)tftHeight - 12, y0 + h);
+    int sX = max(0, x0), eX = min((int)tftWidth, x0 + w), sY = max(0, y0), eY = min((int)tftHeight - 12, y0 + h);
     if (botTexLoaded[t]) {
         for (int px = sX; px < eX; px++) {
             if (dist >= zBuffer[px]) continue;
             int tx = ((px - x0) * 32) / w;
             for (int py = sY; py < eY; py++) {
                 int ty = ((py - y0) * 32) / h;
-                uint16_t col = botTex[t][ty * 32 + tx];
-                col = (col >> 8) | (col << 8);
+                uint16_t col = botTex[t][ty * 32 + tx]; col = (col >> 8) | (col << 8);
                 if (col != 0x0000) spr.drawPixel(px, py, col);
             }
         }
@@ -141,26 +151,29 @@ static void drawBot(int t, int x0, int y0, int w, int h, float dist) {
     spr.fillRect(sX, sY, eX - sX, eY - sY, bg);
     int ew = max(2, w / 4), eh = max(2, h / 5);
     uint16_t ec = (t == 1) ? NB_YELLOW : (t == 3) ? NB_BLACK : NB_WHITE;
-    spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, ec);
-    spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, ec);
+    spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, ec); spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, ec);
 }
+
 static void resetNb() {
-    generateParkingMap();
+    fixedBoxes = 0; blackout = false; flashlightOn = true; repairProg = 0;
+    buildFloorMap(0);
     nbState = NB_PLAY; posX = 6.5f; posY = 2.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
-    jumpZ = 0; jumpVel = 0; bhopCombo = 0; flashlightOn = true; blackout = false; repairProg = 0;
-    startTime = millis(); nextBlackoutTime = startTime + 35000; surviveSec = 0;
-    bots[0] = {28.5f, 22.5f, 0, 0.056f, true}; bots[1] = {28.5f, 4.5f, 1, 0.062f, true};
-    bots[2] = {4.5f, 28.5f, 2, 0.070f, true};  bots[3] = {16.5f, 16.5f, 3, 0.058f, true};
+    jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); nextBlackoutTime = startTime + 35000; surviveSec = 0;
+    // Tang toc do bot len dang ke (0.082 -> 0.105) de duoi rat hon!
+    bots[0] = {28.5f, 22.5f, 0, 0.082f, 0};
+    bots[1] = {28.5f, 4.5f,  1, 0.090f, 0};
+    bots[2] = {4.5f,  28.5f, 2, 0.105f, 0};
+    bots[3] = {16.5f, 16.5f, 3, 0.086f, 1}; // Con thu 4 tuan tra san o Tang 2
 }
 
 static void render3D() {
     int vH = tftHeight - 12, pOff = (int)(jumpZ * 26.0f), hor = constrain(vH / 2 + pOff, 0, vH);
-    spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0000 : 0x18E3);
+    spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0000 : (currentFloor == 0 ? 0x18E3 : 0x2104));
     if (!blackout && hor > 10) {
         spr.fillRect(tftWidth / 2 - 36, hor / 4, 72, 2, NB_WHITE);
         spr.fillRect(tftWidth / 2 - 22, (hor * 2) / 3, 44, 2, 0xCE79);
     }
-    spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? (flashlightOn ? 0x1082 : 0x0000) : 0x2945);
+    spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? (flashlightOn ? 0x1082 : 0x0000) : (currentFloor == 0 ? 0x2945 : 0x3186));
 
     lookObj = 0; lookMX = -1; lookMY = -1;
     for (int x = 0; x < tftWidth; x += 2) {
@@ -174,7 +187,8 @@ static void render3D() {
             if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
             if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
             uint8_t cell = worldMap[mX][mY];
-            if (cell != 0 && cell != 4 && cell != 7) hit = cell;
+            // San SafeZone (4), Cua mo (7) va Duong doc (10) cho phep nhin & di qua
+            if (cell != 0 && cell != 4 && cell != 7 && cell != 10) hit = cell;
             if (x == tftWidth / 2 && cell == 7 && (sDX < 2.2f || sDY < 2.2f)) { lookObj = 7; lookMX = mX; lookMY = mY; }
             steps++;
         }
@@ -190,14 +204,14 @@ static void render3D() {
             float beam = max(0.15f, 1.25f - fabsf(camX) * 1.1f);
             uint16_t bc = NB_GRAY;
             if (hit == 1) bc = (tx == 0 || tx == 8) ? NB_DARKGRAY : 0x528A;
-            else if (hit == 2) bc = (tx >= 4 && tx <= 11) ? NB_BLACK : ((tx == 1 || tx == 14) ? NB_YELLOW : NB_BLUE);
+            else if (hit == 2) bc = (currentFloor == 0) ? ((tx >= 4 && tx <= 11) ? NB_BLACK : NB_BLUE) : ((tx % 4 == 0) ? NB_BROWN : NB_WOOD); // Tang 1: Xe hoi, Tang 2: Thung go kho hang
             else if (hit == 3) bc = (tx % 4 < 2) ? NB_YELLOW : NB_BLACK;
-            else if (hit == 5) bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_BLACK;
             else if (hit == 6) bc = (tx == 12) ? NB_YELLOW : NB_GREEN;
             else if (hit == 8) bc = ((tx >= 5 && tx <= 10)) ? (blackout ? NB_RED : NB_CYAN) : NB_DARKGRAY;
+            else if (hit == 9) bc = ((tx >= 5 && tx <= 10)) ? NB_GREEN : NB_DARKGRAY; // Hop dien da sua xong (mau xanh)
 
             spr.fillRect(x, dS, 2, len, shadeCol(bc, dist, side == 1, beam));
-            if (dist < 2.3f && (hit == 6 || hit == 8) && mX == lookMX && mY == lookMY) {
+            if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) {
                 uint16_t glow = (hit == 8) ? NB_YELLOW : NB_WHITE;
                 if (tx == 0 || tx == 15) spr.fillRect(x, dS, 2, len, glow);
                 spr.drawFastHLine(x, dS, 2, glow); spr.drawFastHLine(x, dE, 2, glow);
@@ -206,12 +220,12 @@ static void render3D() {
     }
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
     for (int i = 0; i < MAX_BOTS; i++) {
-        dSq[i] = (posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y);
+        dSq[i] = (bots[i].floor == currentFloor) ? ((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y)) : 9999.0f;
         float d = sqrtf(dSq[i]); if (d < minD) minD = d;
     }
     for (int i = 0; i < MAX_BOTS - 1; i++) for (int j = i + 1; j < MAX_BOTS; j++) if (dSq[ord[i]] < dSq[ord[j]]) { int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
     for (int i = 0; i < MAX_BOTS; i++) {
-        int id = ord[i];
+        int id = ord[i]; if (bots[id].floor != currentFloor) continue;
         float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
         float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
         if (ty > 0.15f && ty < 18.0f) {
@@ -223,7 +237,7 @@ static void render3D() {
     if (repairProg > 0) {
         int bw = 80, bx = tftWidth / 2 - 40, by = vH / 2 - 14;
         spr.drawRect(bx - 2, by - 2, bw + 4, 14, NB_WHITE); spr.fillRect(bx, by, (bw * repairProg) / 100, 10, NB_YELLOW);
-        spr.setTextColor(NB_WHITE); spr.setCursor(bx + 12, by + 16); spr.print("SUA DIEN...");
+        spr.setTextColor(NB_WHITE); spr.setCursor(bx + 6, by + 16); spr.printf("SUA HOP %d/3...", fixedBoxes + 1);
     } else if (lookObj == 6 || lookObj == 7) {
         spr.setTextColor(NB_WHITE); spr.setCursor(tftWidth / 2 - 42, vH - 12); spr.print("[DUOI]: MO/DONG CUA");
     } else if (lookObj == 8 && blackout) {
@@ -231,14 +245,14 @@ static void render3D() {
     }
 
     int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
-    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4 || worldMap[r][c] == 6 || worldMap[r][c] == 7) ? NB_GREEN : (worldMap[r][c] == 8) ? NB_YELLOW : NB_DARKGRAY);
+    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4 || worldMap[r][c] == 6 || worldMap[r][c] == 7) ? NB_GREEN : (worldMap[r][c] == 8) ? NB_RED : (worldMap[r][c] == 10) ? NB_CYAN : NB_DARKGRAY);
     spr.fillRect(mmX + (int)posY, mmY + (int)posX, 2, 2, NB_YELLOW);
-    for (int i = 0; i < MAX_BOTS; i++) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED);
+    for (int i = 0; i < MAX_BOTS; i++) if (bots[i].floor == currentFloor) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED);
 
-    spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("TIME:%ds", surviveSec);
-    spr.setCursor(62, vH + 2);
+    spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("T%d %ds", currentFloor + 1, surviveSec);
+    spr.setCursor(54, vH + 2);
     if (inSafeZone) { spr.setTextColor(NB_GREEN, NB_BLACK); spr.print("[SAFE ROOM]"); }
-    else if (blackout) { spr.setTextColor(NB_RED, NB_BLACK); spr.print("MAT DIEN!"); }
+    else if (blackout) { spr.setTextColor(NB_RED, NB_BLACK); spr.printf("DIEN:%d/3", fixedBoxes); }
     else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.printf("BHOP x%d", bhopCombo); }
     else { spr.setTextColor(flashlightOn ? NB_CYAN : NB_GRAY, NB_BLACK); spr.print(flashlightOn ? "DEN:BAT" : "DEN:TAT"); }
     if (escHoldProg > 0) { int bw = tftWidth - 40; spr.fillRect(18, 20, bw + 4, 16, NB_BLACK); spr.drawRect(18, 20, bw + 4, 16, NB_RED); spr.fillRect(20, 22, (bw * escHoldProg) / 100, 12, NB_RED); }
@@ -250,8 +264,8 @@ void nextbot_setup() {
     loadBotImagesFromSD(); nbState = NB_START; spr.fillSprite(NB_BLACK); spr.fillRect(8, 6, tftWidth - 16, 20, NB_RED);
     spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_RED); spr.setCursor(tftWidth / 2 - 48, 12); spr.print("NICO'S NEXTBOTS 3D");
     spr.setTextColor(NB_WHITE, NB_BLACK);
-    spr.setCursor(8, 34); spr.print("- OK: Chay | Trai/Phai: Quay"); spr.setCursor(8, 46); spr.print("- Tren: Nhay (B-Hop)");
-    spr.setCursor(8, 58); spr.print("- Duoi: Bat/Tat Den Pin"); spr.setCursor(8, 70); spr.print("- Gan Cua/Hop Dien: Bam/Giu Duoi");
+    spr.setCursor(8, 34); spr.print("- OK: Chay | Trai/Phai: Quay"); spr.setCursor(8, 46); spr.print("- Tren: Nhay | Duoi: Den/Tuong tac");
+    spr.setCursor(8, 58); spr.print("- Mat dien: Sua du 3/3 hop dien"); spr.setCursor(8, 70); spr.print("- Doc Xanh (Cyan): Len/Xuong Tang");
     spr.setTextColor(NB_GREEN, NB_BLACK); spr.setCursor(8, tftHeight - 14); spr.print("Bam OK de bat dau!");
     tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); nextbot_loop();
 }
@@ -268,12 +282,21 @@ void nextbot_loop() {
         }
         if (nbState == NB_START || nbState == NB_OVER) { if (check(SelPress)) { nbSfx("jump", 900, 40); resetNb(); } delay(1); continue; }
         surviveSec = (now - startTime) / 1000;
-        if (!blackout && now >= nextBlackoutTime) { blackout = true; nbSfx("alert", 160, 250); }
+        if (!blackout && now >= nextBlackoutTime) {
+            blackout = true; fixedBoxes = 0;
+            worldMap[6][11] = worldMap[16][6] = worldMap[16][21] = 8; // Ca 3 hop dien deu hong (mau do)
+            nbSfx("alert", 160, 250);
+        }
+
         bool dn = nbDown();
         if (dn) {
-            if (lookObj == 8 && blackout) {
+            if (lookObj == 8 && blackout && lookMX >= 0) {
                 repairProg = min(100, repairProg + 3);
-                if (repairProg >= 100) { blackout = false; repairProg = 0; nextBlackoutTime = now + 45000; nbSfx("jump", 1100, 120); }
+                if (repairProg >= 100) {
+                    worldMap[lookMX][lookMY] = 9; // Danh dau hop dien nay da sua xong (mau xanh)
+                    fixedBoxes++; repairProg = 0; nbSfx("jump", 900 + fixedBoxes * 150, 80);
+                    if (fixedBoxes >= 3) { blackout = false; nextBlackoutTime = now + 45000; } // Sua du 3/3 hop moi sang den!
+                }
             } else if (!dnLk) {
                 dnLk = true;
                 if ((lookObj == 6 || lookObj == 7) && lookMX >= 0) { worldMap[lookMX][lookMY] = (lookObj == 6) ? 7 : 6; nbSfx("jump", 500, 35); }
@@ -293,14 +316,25 @@ void nextbot_loop() {
         if (nbOk()) {
             float nx = posX + dirX * spd, ny = posY + dirY * spd;
             uint8_t cx = worldMap[(int)nx][(int)posY], cy = worldMap[(int)posX][(int)ny];
-            if (cx == 0 || cx == 4 || cx == 7) posX = nx;
-            if (cy == 0 || cy == 4 || cy == 7) posY = ny;
+            if (cx == 0 || cx == 4 || cx == 7 || cx == 10) posX = nx;
+            if (cy == 0 || cy == 4 || cy == 7 || cy == 10) posY = ny;
+        }
+        // Buoc len duong doc (o so 10) -> Chuyen giua Bai xe Tang 1 va Kho hang Tang 2!
+        if (worldMap[(int)posX][(int)posY] == 10 && now - rampCooldown > 1500) {
+            rampCooldown = now;
+            buildFloorMap(currentFloor == 0 ? 1 : 0);
+            posX = MAP_SIZE - 5.5f; dirX = -1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
+            nbSfx("jump", 750, 60);
         }
         inSafeZone = (worldMap[(int)posX][(int)posY] == 4);
+
         float nearD = 99.0f;
         for (int i = 0; i < MAX_BOTS; i++) {
+            // Bot tu dong chuyen tang theo nguoi choi sau 3 giay neu khac tang
+            if (bots[i].floor != currentFloor && (surviveSec % 6 == 0)) bots[i].floor = currentFloor;
+            if (bots[i].floor != currentFloor) continue;
             float dx = posX - bots[i].x, dy = posY - bots[i].y, d = sqrtf(dx * dx + dy * dy); if (d < nearD) nearD = d;
-            float bSpd = bots[i].speed + min(0.032f, surviveSec * 0.0004f);
+            float bSpd = bots[i].speed + min(0.045f, surviveSec * 0.0005f);
             if (d > 0.05f) {
                 int bestDir = -1; float bestScore = inSafeZone ? -9999.0f : 9999.0f;
                 for (int k = 0; k < 8; k++) {
