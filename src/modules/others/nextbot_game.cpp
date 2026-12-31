@@ -405,8 +405,17 @@ static void render3D() {
     int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
     for (int r = 0; r < MAP_SIZE; r += 2) for (int c = 0; c < MAP_SIZE; c += 2) {
         uint8_t cell = worldMap[currentFloor][r][c];
-        if (cell) spr.drawPixel(mmX + c / 2, mmY + r / 2, (cell == 4 || cell == 6 || cell == 7) ? NB_GREEN : (cell == 8) ? NB_RED : (cell == 10 || cell == 12) ? NB_CYAN : NB_DARKGRAY);
+        if (cell) {
+            uint16_t mc = NB_DARKGRAY;
+            if (cell == 4 || cell == 6 || cell == 7 || cell == 22) mc = NB_GREEN;
+            else if (cell == 8) mc = NB_RED;
+            else if (cell == 10 || cell == 12) mc = NB_CYAN;
+            else if (cell == 2 || cell == 21) mc = NB_BLUE;
+            else if (cell == 17 || cell == 20 || cell == 25) mc = NB_WOOD;
+            spr.drawPixel(mmX + c / 2, mmY + r / 2, mc);
+        }
     }
+
     spr.fillRect(mmX + (int)posY / 2, mmY + (int)posX / 2, 2, 2, NB_YELLOW);
     for (int i = 0; i < MAX_BOTS; i++) if (bots[i].floor == currentFloor) spr.fillRect(mmX + (int)bots[i].y / 2, mmY + (int)bots[i].x / 2, 2, 2, NB_RED);
 
