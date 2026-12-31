@@ -235,7 +235,10 @@ static void render3D() {
                 uint16_t bc = NB_GRAY;
                 if (hit == 1 || hit == 16) bc = (currentFloor == 0) ? ((tx == 0 || tx == 8) ? 0x39E7 : 0x5AEB) : ((tx == 0 || tx == 8) ? 0xAD55 : NB_CREAM);
                 else if (hit == 2) bc = (currentFloor == 0) ? ((tx >= 4 && tx <= 11) ? 0x18E3 : NB_BLUE) : ((tx % 4 == 0) ? NB_BROWN : NB_WOOD);
-                else if (hit == 3) bc = (tx % 4 < 2) ? NB_YELLOW : 0x2945;
+                 else if (hit == 3) {
+                    // Thân cột bê tông xám sáng đặc 100% (tương phản rõ với nền tối)
+                    bc = (tx == 0 || tx == 15) ? 0x4208 : 0x8410;
+                }
                 else if (hit == 6) bc = (tx == 12) ? NB_YELLOW : NB_GREEN;
                 else if (hit == 8) bc = ((tx >= 5 && tx <= 10)) ? (blackout ? NB_RED : NB_CYAN) : NB_DARKGRAY;
                 else if (hit == 9) bc = ((tx >= 5 && tx <= 10)) ? NB_GREEN : NB_DARKGRAY;
@@ -248,10 +251,13 @@ static void render3D() {
 
                 spr.fillRect(x, dS, 2, len, shadeCol(bc, dist, side == 1, camX, 0.0f));
 
+                // Vẽ dải băng phản quang vàng - đen ở 1/3 dưới chân cột (không bao giờ xuyên thấu!)
                 if (hit == 3 && len > 6) {
-                    uint16_t topCol = (currentFloor == 0) ? 0x5AEB : NB_CREAM;
-                    spr.fillRect(x, dS, 2, (len * 2) / 3, shadeCol(topCol, dist, side == 1, camX, 0.0f));
+                    uint16_t stripe = (tx % 4 < 2) ? NB_YELLOW : 0x18E3;
+                    int bandY = dS + (len * 2) / 3;
+                    spr.fillRect(x, bandY, 2, dE - bandY, shadeCol(stripe, dist, side == 1, camX, 0.0f));
                 }
+
                 if (hit == 16 && tx >= 4 && tx <= 11 && len > 10) {
                     int pTop = dS + len / 4, pH = len / 2;
                     uint16_t pCol = (tx == 4 || tx == 11) ? NB_BROWN : ((tx == 7 || tx == 8) ? NB_DARKRED : NB_OLDPOSTER);
