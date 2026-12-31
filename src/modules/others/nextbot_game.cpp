@@ -87,40 +87,54 @@ static void buildSafeRoom(int r0, int c0, int doorSide) {
     else worldMap[r0][c0 + 1] = 6;
 }
 
-static void buildFloorMap(int fl) {
-    currentFloor = fl;
+// 0:Trong, 1:Tuong, 2:Xe hoi/Thung hang, 3:Cot, 4:San SafeZone, 6:Cua Dong, 7:Cua Mo, 8:Hop Dien Hong, 9:Hop Dien Sua, 10:Duong Doc (Ramp)
+static uint8_t worldMap[2][MAP_SIZE][MAP_SIZE];
+static float playerZ = 0.0f; // 0.0 = Tang 1, 1.0 = Tang 2 (tang dan muot ma khi leo doc!)
+
+static void buildDualFloorMap() {
     memset(worldMap, 0, sizeof(worldMap));
-    for (int i = 0; i < MAP_SIZE; i++) {
-        worldMap[0][i] = worldMap[MAP_SIZE - 1][i] = 1;
-        worldMap[i][0] = worldMap[i][MAP_SIZE - 1] = 1;
+    for (int f = 0; f < 2; f++) {
+        for (int i = 0; i < MAP_SIZE; i++) {
+            worldMap[f][0][i] = worldMap[f][MAP_SIZE - 1][i] = 1;
+            worldMap[f][i][0] = worldMap[f][i][MAP_SIZE - 1] = 1;
+        }
     }
-    if (fl == 0) {
-        // TANG 1: Bai do xe lon + Duong doc xe len Tang 2 o canh duoi
-        for (int r = 6; r < MAP_SIZE - 6; r += 5) for (int c = 6; c < MAP_SIZE - 6; c += 5) worldMap[r][c] = 3;
-        for (int r = 6; r < MAP_SIZE - 7; r += 5) for (int c = 8; c < MAP_SIZE - 8; c += 5) { worldMap[r][c] = 2; worldMap[r][c + 1] = 2; }
-        // Duong doc (Ramp) cho xe len Tang 2 (o so 10)
-        for (int c = 13; c <= 18; c++) { worldMap[MAP_SIZE - 3][c] = 10; }
-        worldMap[MAP_SIZE - 3][12] = worldMap[MAP_SIZE - 3][19] = 1; // Lan can 2 ben doc
-        buildSafeRoom(1, 1, 0);
-        buildSafeRoom(MAP_SIZE - 6, MAP_SIZE - 6, 1);
-    } else {
-        // TANG 2: Khu Kho Hang & Bai Do Xe Tren Cao + Duong doc xuong Tang 1
-        for (int r = 5; r < MAP_SIZE - 5; r += 6) {
-            for (int c = 5; c < MAP_SIZE - 8; c += 6) {
-                worldMap[r][c] = 2; worldMap[r][c + 1] = 2; worldMap[r][c + 2] = 2; // Day thung hang / Container
-                worldMap[r + 1][c] = 3; // Cot kho hang
+    // TANG 1: Bai do xe lon
+    for (int r = 6; r < MAP_SIZE - 6; r += 5) for (int c = 6; c < MAP_SIZE - 6; c += 5) worldMap[0][r][c] = 3;
+    for (int r = 6; r < MAP_SIZE - 7; r += 5) for (int c = 8; c < MAP_SIZE - 8; c += 5) { worldMap[0][r][c] = 2; worldMap[0][r][c + 1] = 2; }
+
+    // TANG 2 (Nam ngay phia tren Tang 1): San kho hang bao quanh + Gieng troi o giua de nhin xuong Tang 1!
+    for (int r = 1; r < MAP_SIZE - 1; r++) {
+        for (int c = 1; c < MAP_SIZE - 1; c++) {
+            // Tao hanh lang san Tang 2 rong 8 o bao quanh gieng troi trung tam
+            if (r < 9 || r > MAP_SIZE - 10 || c < 9 || c > MAP_SIZE - 10) {
+                if ((r % 6 == 0) && (c % 5 == 0)) worldMap[1][r][c] = 2; // Thung hang tren Tang 2
             }
         }
-        // Duong doc di xuong lai Tang 1
-        for (int c = 13; c <= 18; c++) { worldMap[MAP_SIZE - 3][c] = 10; }
-        worldMap[MAP_SIZE - 3][12] = worldMap[MAP_SIZE - 3][19] = 1;
-        buildSafeRoom(1, MAP_SIZE - 6, 0);
     }
+
+    // DUONG DOC XE CHAY (RAMP) NOI THANG TU TANG 1 LEN TANG 2 (Khong cong, leo muot 5 o!)
+    // Tu hang 24 den hang 28, cot 14..17
+    for (int r = 24; r <= 28; r++) {
+        for (int c = 14; c <= 17; c++) {
+            worldMap[0][r][c] = 10; // O duong doc
+            worldMap[1][r][c] = 10; // Thong len san Tang 2
+        }
+    }
+
+    // Phong Safe Zone Tang 1 & Tang 2
+    for (int r = 1; r < 5; r++) for (int c = 1; c < 5; c++) worldMap[0][r][c] = (r == 4 || c == 4) ? 1 : 4;
+    worldMap[0][4][2] = 6; // Cua Safe Zone Tang 1
+
+    for (int r = 1; r < 5; r++) for (int c = MAP_SIZE - 5; c < MAP_SIZE - 1; c++) worldMap[1][r][c] = (r == 4 || c == MAP_SIZE - 5) ? 1 : 4;
+    worldMap[1][4][MAP_SIZE - 3] = 6; // Cua Safe Zone Tang 2
+
     // 3 Hop cau dao sua dien
-    worldMap[6][11] = (fixedBoxes >= 1 && blackout) ? 9 : 8;
-    worldMap[16][6] = (fixedBoxes >= 2 && blackout) ? 9 : 8;
-    worldMap[16][21] = 8;
+    worldMap[0][6][11] = 8;
+    worldMap[0][16][6] = 8;
+    worldMap[1][4][15] = 8; // 1 hop dien nam ngay tren Tang 2!
 }
+
 
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float beamBoost) {
     float baseLight = blackout ? (flashlightOn ? (1.15f / (1.0f + d * d * 0.14f)) * beamBoost : 0.04f)
@@ -315,18 +329,23 @@ void nextbot_loop() {
         float spd = 0.095f + bhopCombo * 0.025f;
         if (nbOk()) {
             float nx = posX + dirX * spd, ny = posY + dirY * spd;
-            uint8_t cx = worldMap[(int)nx][(int)posY], cy = worldMap[(int)posX][(int)ny];
+            uint8_t cx = worldMap[currentFloor][(int)nx][(int)posY];
+            uint8_t cy = worldMap[currentFloor][(int)posX][(int)ny];
             if (cx == 0 || cx == 4 || cx == 7 || cx == 10) posX = nx;
             if (cy == 0 || cy == 4 || cy == 7 || cy == 10) posY = ny;
         }
-        // Buoc len duong doc (o so 10) -> Chuyen giua Bai xe Tang 1 va Kho hang Tang 2!
-        if (worldMap[(int)posX][(int)posY] == 10 && now - rampCooldown > 1500) {
-            rampCooldown = now;
-            buildFloorMap(currentFloor == 0 ? 1 : 0);
-            posX = MAP_SIZE - 5.5f; dirX = -1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
-            nbSfx("jump", 750, 60);
+
+        // ---> DÁN CODE BƯỚC 2 VÀO NGAY TẠI ĐÂY <---
+        int pr = (int)posX, pc = (int)posY;
+        if (pr >= 24 && pr <= 28 && pc >= 14 && pc <= 17) {
+            playerZ = constrain((posX - 24.0f) / 4.0f, 0.0f, 1.0f);
+            currentFloor = (playerZ >= 0.5f) ? 1 : 0;
+        } else {
+            playerZ = (currentFloor == 1) ? 1.0f : 0.0f;
         }
-        inSafeZone = (worldMap[(int)posX][(int)posY] == 4);
+
+        inSafeZone = (worldMap[currentFloor][(int)posX][(int)posY] == 4);
+
 
         float nearD = 99.0f;
         for (int i = 0; i < MAX_BOTS; i++) {
