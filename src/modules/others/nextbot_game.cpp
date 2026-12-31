@@ -23,7 +23,7 @@
 #define MAX_BOTS 4
 
 // 0:Duong, 1:Tuong, 2:Xe hoi/Thung hang, 3:Cot, 4:San SafeZone, 6:Cua Dong, 7:Cua Mo, 8:Hop Dien Hong, 9:Hop Dien Da Sua, 10:Duong Doc Len/Xuong Tang
-static uint8_t worldMap[MAP_SIZE][MAP_SIZE];
+static uint8_t worldMap[2][MAP_SIZE][MAP_SIZE];
 static uint16_t botTex[MAX_BOTS][32 * 32];
 static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
 
