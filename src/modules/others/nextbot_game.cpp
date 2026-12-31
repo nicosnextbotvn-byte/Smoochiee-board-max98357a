@@ -271,8 +271,9 @@ static void render3D() {
                 if (rBg != NB_BLACK) spr.fillRect(x, rTop, 2, drawLen, rBg);
                 uint16_t edgeCol = shadeCol((currentFloor == 0) ? NB_CYAN : NB_ORANGE, rampDist, false, camX, 0.0f);
                 if (edgeCol != NB_BLACK) spr.fillRect(x, rTop, 2, 2, edgeCol);
-            
             }
+        }
+
         }
     }
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
