@@ -267,10 +267,11 @@ static void render3D() {
             int rLH = (int)(vH / rampDist), rBottom = min(vH - 1, rLH / 2 + vH / 2 + pOff);
             int rHeight = max(4, (int)(rLH * rampFrac)), rTop = max(0, rBottom - rHeight), drawLen = rBottom - rTop;
             if (drawLen > 0) {
-                uint16_t rBg = shadeCol(0x3186, rampDist, side == 1, camX);
+                uint16_t rBg = shadeCol(0x3186, rampDist, side == 1, camX, 0.0f);
                 if (rBg != NB_BLACK) spr.fillRect(x, rTop, 2, drawLen, rBg);
-                uint16_t edgeCol = shadeCol((currentFloor == 0) ? NB_CYAN : NB_ORANGE, rampDist, false, camX);
+                uint16_t edgeCol = shadeCol((currentFloor == 0) ? NB_CYAN : NB_ORANGE, rampDist, false, camX, 0.0f);
                 if (edgeCol != NB_BLACK) spr.fillRect(x, rTop, 2, 2, edgeCol);
+            
             }
         }
     }
