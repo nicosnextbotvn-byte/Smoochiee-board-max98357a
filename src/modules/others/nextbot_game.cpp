@@ -19,10 +19,12 @@
 #define NB_BROWN 0x8200
 #define NB_GRAY 0x6B4D
 #define NB_DARKGRAY 0x2104
+#define NB_CREAM 0xDF19
+#define NB_OLDPOSTER 0xCE52
 #define MAP_SIZE 64
 #define MAX_BOTS 4
 
-// 0:Trong, 1:Tuong, 2:Xe/Ke, 3:Cot, 4:SafeZone, 6:CuaDong, 7:CuaMo, 8:HopDienHong, 9:HopDienSua, 10:DocTang, 12:CuaTuDong, 13:ShopTienLoi, 14:ShopThoiTrang, 15:KhuAmThuc
+// 0:Trong, 1:Tuong, 2:Xe/Ke, 3:Cot, 4:SafeZone, 6:CuaDong, 7:CuaMo, 8:HopDienHong, 9:HopDienSua, 10:DocTang, 12:CuaTuDong, 13:ShopTienLoi, 14:ShopThoiTrang, 15:KhuAmThuc, 16:PosterCu, 17:GheBang, 18:MayBanNuoc
 static uint8_t worldMap[2][MAP_SIZE][MAP_SIZE];
 static uint16_t botTex[MAX_BOTS][32 * 32];
 static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
@@ -34,7 +36,7 @@ static TFT_eSprite spr = TFT_eSprite(&nbHost);
 static bool sprReady = false, inSafeZone = false, flashlightOn = false, blackout = false;
 static NbState nbState = NB_START;
 static int currentFloor = 0, fixedBoxes = 0;
-static float posX = 8.5f, posY = 8.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f, playerZ = 0.0f;
+static float posX = 2.5f, posY = 2.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f, playerZ = 0.0f;
 static int bhopCombo = 0, surviveSec = 0, escHoldProg = 0, repairProg = 0, lookObj = 0, lookMX = -1, lookMY = -1;
 static unsigned long landTime = 0, startTime = 0, nextBlackoutTime = 0;
 static Nextbot bots[MAX_BOTS];
@@ -80,57 +82,61 @@ static void buildDualFloorMap() {
     memset(worldMap, 0, sizeof(worldMap));
     for (int f = 0; f < 2; f++) {
         for (int i = 0; i < MAP_SIZE; i++) {
-            worldMap[f][0][i] = worldMap[f][MAP_SIZE - 1][i] = 1;
-            worldMap[f][i][0] = worldMap[f][i][MAP_SIZE - 1] = 1;
+            worldMap[f][0][i] = worldMap[f][MAP_SIZE - 1][i] = (i % 7 == 3) ? 16 : 1;
+            worldMap[f][i][0] = worldMap[f][i][MAP_SIZE - 1] = (i % 7 == 4) ? 16 : 1;
         }
     }
-    // TANG 1: Bai do xe khong lo 64x64
     for (int r = 6; r < MAP_SIZE - 6; r += 6) for (int c = 6; c < MAP_SIZE - 6; c += 6) worldMap[0][r][c] = 3;
     for (int r = 6; r < MAP_SIZE - 8; r += 6) for (int c = 8; c < MAP_SIZE - 9; c += 6) { worldMap[0][r][c] = 2; worldMap[0][r][c + 1] = 2; }
+    for (int r = 10; r < 50; r += 12) { worldMap[0][r][2] = 18; worldMap[0][r + 2][2] = 17; }
 
-    // TANG 2: Trung tam thuong mai nn_mall voi 3 khu cua hang dac trung & Cua Tu Dong (12)
-    for (int r = 10; r < MAP_SIZE - 10; r++) { worldMap[1][r][20] = 1; worldMap[1][r][43] = 1; }
+    for (int r = 10; r < MAP_SIZE - 10; r++) {
+        worldMap[1][r][20] = (r % 6 == 2) ? 16 : 1;
+        worldMap[1][r][43] = (r % 6 == 4) ? 16 : 1;
+    }
     for (int c = 1; c < MAP_SIZE - 1; c++) { if (c < 20 || c > 43) { worldMap[1][24][c] = 1; worldMap[1][42][c] = 1; } }
     worldMap[1][16][20] = worldMap[1][17][20] = 12; worldMap[1][32][20] = worldMap[1][33][20] = 12; worldMap[1][50][20] = worldMap[1][51][20] = 12;
     worldMap[1][16][43] = worldMap[1][17][43] = 12; worldMap[1][32][43] = worldMap[1][33][43] = 12; worldMap[1][50][43] = worldMap[1][51][43] = 12;
 
-    // Trang tri 3 khu cua hang Tang 2: Tien Loi (13), Thoi Trang (14), Am Thuc (15)
     for (int r = 12; r < 22; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 13; worldMap[1][r][54] = worldMap[1][r][55] = 13; }
     for (int r = 26; r < 38; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 14; worldMap[1][r][54] = worldMap[1][r][55] = 14; }
     for (int r = 44; r < 54; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 15; worldMap[1][r][54] = worldMap[1][r][55] = 15; }
-    for (int r = 14; r < MAP_SIZE - 14; r += 6) { worldMap[1][r][26] = worldMap[1][r][37] = 3; }
+    for (int r = 14; r < MAP_SIZE - 14; r += 6) {
+        worldMap[1][r][26] = worldMap[1][r][37] = 3;
+        worldMap[1][r + 2][31] = 17; worldMap[1][r + 2][32] = 18;
+    }
 
-    // Con doc xe chay noi Tang 1 -> Tang 2 (Hang 52 -> 57, Cot 30..33)
     for (int r = 52; r <= 57; r++) {
         for (int c = 30; c <= 33; c++) { worldMap[0][r][c] = 10; worldMap[1][r][c] = 10; }
         worldMap[0][r][29] = worldMap[0][r][34] = 3; worldMap[1][r][29] = worldMap[1][r][34] = 3;
     }
 
-    // Phong Safe Zone Tang 1 & Tang 2
     for (int r = 1; r < 5; r++) for (int c = 1; c < 5; c++) worldMap[0][r][c] = (r == 4 || c == 4) ? 1 : 4;
     worldMap[0][4][2] = 6;
     for (int r = 1; r < 5; r++) for (int c = MAP_SIZE - 5; c < MAP_SIZE - 1; c++) worldMap[1][r][c] = (r == 4 || c == MAP_SIZE - 5) ? 1 : 4;
     worldMap[1][4][MAP_SIZE - 3] = 6;
 
-    // 3 Hop cau dao sua dien
     worldMap[0][12][18] = 8; worldMap[0][36][12] = 8; worldMap[1][20][31] = 8;
 }
 
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
     if (!blackout) {
-        f = 1.0f / (1.0f + d * d * 0.035f);
+        f = 1.0f / (1.0f + d * d * 0.032f);
         if (flashlightOn && (normX * normX + normY * normY < 0.25f)) f *= 1.25f;
     } else {
         float rSq = normX * normX + normY * normY;
-        if (flashlightOn && rSq < 0.32f) {
-            float circleFalloff = 1.0f - (rSq / 0.32f);
-            f = (1.35f / (1.0f + d * d * 0.06f)) * circleFalloff;
-        } else { f = 0.04f; }
+        if (flashlightOn && rSq < 0.34f) {
+            float circleFalloff = 1.0f - (rSq / 0.34f);
+            f = (1.35f / (1.0f + d * d * 0.055f)) * circleFalloff;
+        } else { f = 0.08f; }
     }
     if (dark) f *= 0.78f;
-    f = constrain(f, blackout ? 0.03f : 0.14f, 1.0f);
-    return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
+    f = constrain(f, blackout ? 0.06f : 0.16f, 1.0f);
+    uint8_t r = max(1, (int)(((col >> 11) & 0x1F) * f));
+    uint8_t g = max(2, (int)(((col >> 5) & 0x3F) * f));
+    uint8_t b = max(1, (int)((col & 0x1F) * f));
+    return (r << 11) | (g << 5) | b;
 }
 
 static void drawBot(int t, int x0, int y0, int w, int h, float dist, float scX) {
@@ -147,12 +153,8 @@ static void drawBot(int t, int x0, int y0, int w, int h, float dist, float scX) 
             for (int py = sY; py < eY; py++) {
                 int ty = ((py - y0) * 32) / h;
                 uint16_t col = botTex[t][ty * 32 + tx]; col = (col >> 8) | (col << 8);
-                // Tu dong tach ca nen den (0x0000) lan nen trang/gan trang (>= 0xE71C)
                 bool isTransparent = (col == 0x0000) || (((col >> 11) & 0x1F) >= 28 && ((col >> 5) & 0x3F) >= 56 && (col & 0x1F) >= 28);
-                if (!isTransparent) {
-                    uint16_t shaded = shadeCol(col, dist, false, colNormX, 0.0f);
-                    if (shaded != NB_BLACK) spr.drawPixel(px, py, shaded);
-                }
+                if (!isTransparent) spr.drawPixel(px, py, shadeCol(col, dist, false, colNormX, 0.0f));
             }
         }
         return;
@@ -160,14 +162,22 @@ static void drawBot(int t, int x0, int y0, int w, int h, float dist, float scX) 
     int midX = constrain(x0 + w / 2, 0, tftWidth - 1);
     if (dist >= zBuffer[midX] || eY <= sY) return;
     uint16_t bg = (t == 0) ? 0x18E3 : (t == 1) ? NB_DARKRED : (t == 2) ? NB_BLUE : NB_WHITE;
-    uint16_t shadedBg = shadeCol(bg, dist, false, normX, 0.0f);
-    if (shadedBg != NB_BLACK) spr.fillRect(sX, sY, eX - sX, eY - sY, shadedBg);
+    spr.fillRect(sX, sY, eX - sX, eY - sY, shadeCol(bg, dist, false, normX, 0.0f));
 }
 static void resetNb() {
-    fixedBoxes = 0; blackout = false; flashlightOn = false; repairProg = 0; playerZ = 0.0f;
+    fixedBoxes = 0; blackout = false; flashlightOn = false; repairProg = 0;
     buildDualFloorMap();
-    nbState = NB_PLAY; posX = 8.5f; posY = 8.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
+    nbState = NB_PLAY;
+
+    int spawnRoom = random(2);
+    if (spawnRoom == 0) {
+        currentFloor = 0; playerZ = 0.0f; posX = 2.5f; posY = 2.5f;
+    } else {
+        currentFloor = 1; playerZ = 1.0f; posX = 2.5f; posY = MAP_SIZE - 3.5f;
+    }
+    dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
     jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); nextBlackoutTime = startTime + 40000; surviveSec = 0;
+
     bots[0] = {58.5f, 58.5f, 0, 0.085f, 0}; bots[1] = {58.5f, 8.5f, 1, 0.092f, 0};
     bots[2] = {8.5f, 58.5f, 2, 0.108f, 1};  bots[3] = {32.5f, 32.5f, 3, 0.088f, 1};
 }
@@ -177,8 +187,9 @@ static void render3D() {
     int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f);
     int hor = constrain(vH / 2 + pOff, 0, vH);
 
-    spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0000 : (currentFloor == 0 ? 0x18E3 : 0x1082));
-    spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? 0x0841 : (currentFloor == 0 ? 0x2945 : 0x3186));
+    spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0841 : (currentFloor == 0 ? 0x2104 : 0x4228));
+    spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? 0x1082 : (currentFloor == 0 ? 0x2945 : 0x52AA));
+    if (!blackout && hor > 10) spr.fillRect(tftWidth / 2 - 32, hor / 3, 64, 2, NB_WHITE);
     if (blackout && flashlightOn) {
         spr.fillCircle(tftWidth / 2, vH / 2, vH / 2 - 4, 0x18E3);
         spr.fillCircle(tftWidth / 2, vH / 2, vH / 3, 0x2945);
@@ -222,9 +233,9 @@ static void render3D() {
             int dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
             if (len > 0) {
                 uint16_t bc = NB_GRAY;
-                if (hit == 1) bc = (currentFloor == 0) ? ((tx == 0 || tx == 8) ? NB_DARKGRAY : 0x528A) : ((tx == 0 || tx == 8) ? 0x018B : NB_BLUE);
-                else if (hit == 2) bc = (currentFloor == 0) ? ((tx >= 4 && tx <= 11) ? NB_BLACK : NB_BLUE) : ((tx % 4 == 0) ? NB_BROWN : NB_WOOD);
-                else if (hit == 3) bc = (tx % 4 < 2) ? NB_YELLOW : NB_BLACK;
+                if (hit == 1 || hit == 16) bc = (currentFloor == 0) ? ((tx == 0 || tx == 8) ? 0x39E7 : 0x5AEB) : ((tx == 0 || tx == 8) ? 0xAD55 : NB_CREAM);
+                else if (hit == 2) bc = (currentFloor == 0) ? ((tx >= 4 && tx <= 11) ? 0x18E3 : NB_BLUE) : ((tx % 4 == 0) ? NB_BROWN : NB_WOOD);
+                else if (hit == 3) bc = (tx % 4 < 2) ? NB_YELLOW : 0x2945;
                 else if (hit == 6) bc = (tx == 12) ? NB_YELLOW : NB_GREEN;
                 else if (hit == 8) bc = ((tx >= 5 && tx <= 10)) ? (blackout ? NB_RED : NB_CYAN) : NB_DARKGRAY;
                 else if (hit == 9) bc = ((tx >= 5 && tx <= 10)) ? NB_GREEN : NB_DARKGRAY;
@@ -232,10 +243,24 @@ static void render3D() {
                 else if (hit == 13) bc = (tx % 4 < 2) ? NB_GREEN : NB_WHITE;
                 else if (hit == 14) bc = (tx >= 4 && tx <= 11) ? NB_CYAN : 0x780F;
                 else if (hit == 15) bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_WHITE;
+                else if (hit == 17) bc = (tx == 1 || tx == 14) ? NB_DARKGRAY : NB_WOOD;
+                else if (hit == 18) bc = (tx >= 4 && tx <= 11) ? NB_CYAN : NB_RED;
 
-                uint16_t shaded = shadeCol(bc, dist, side == 1, camX, 0.0f);
-                if (shaded != NB_BLACK) spr.fillRect(x, dS, 2, len, shaded);
+                spr.fillRect(x, dS, 2, len, shadeCol(bc, dist, side == 1, camX, 0.0f));
 
+                if (hit == 3 && len > 6) {
+                    uint16_t topCol = (currentFloor == 0) ? 0x5AEB : NB_CREAM;
+                    spr.fillRect(x, dS, 2, (len * 2) / 3, shadeCol(topCol, dist, side == 1, camX, 0.0f));
+                }
+                if (hit == 16 && tx >= 4 && tx <= 11 && len > 10) {
+                    int pTop = dS + len / 4, pH = len / 2;
+                    uint16_t pCol = (tx == 4 || tx == 11) ? NB_BROWN : ((tx == 7 || tx == 8) ? NB_DARKRED : NB_OLDPOSTER);
+                    spr.fillRect(x, pTop, 2, pH, shadeCol(pCol, dist, side == 1, camX, 0.0f));
+                }
+                if (hit == 17 && len > 6) {
+                    uint16_t sky = blackout ? 0x0841 : (currentFloor == 0 ? 0x2104 : 0x4228);
+                    spr.fillRect(x, dS, 2, (len * 2) / 3, sky);
+                }
                 if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) {
                     uint16_t glow = (hit == 8) ? NB_YELLOW : NB_WHITE;
                     if (tx == 0 || tx == 15) spr.fillRect(x, dS, 2, len, glow);
@@ -247,10 +272,8 @@ static void render3D() {
             int rLH = (int)(vH / rampDist), rBottom = min(vH - 1, rLH / 2 + vH / 2 + pOff);
             int rHeight = max(4, (int)(rLH * rampFrac)), rTop = max(0, rBottom - rHeight), drawLen = rBottom - rTop;
             if (drawLen > 0) {
-                uint16_t rBg = shadeCol(0x3186, rampDist, side == 1, camX, 0.0f);
-                if (rBg != NB_BLACK) spr.fillRect(x, rTop, 2, drawLen, rBg);
-                uint16_t edgeCol = shadeCol((currentFloor == 0) ? NB_CYAN : NB_ORANGE, rampDist, false, camX, 0.0f);
-                if (edgeCol != NB_BLACK) spr.fillRect(x, rTop, 2, 2, edgeCol);
+                spr.fillRect(x, rTop, 2, drawLen, shadeCol(0x3186, rampDist, side == 1, camX, 0.0f));
+                spr.fillRect(x, rTop, 2, 2, shadeCol((currentFloor == 0) ? NB_CYAN : NB_ORANGE, rampDist, false, camX, 0.0f));
             }
         }
     }
