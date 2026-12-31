@@ -41,6 +41,14 @@ static int bhopCombo = 0, surviveSec = 0, escHoldProg = 0, repairProg = 0, lookO
 static unsigned long landTime = 0, startTime = 0, nextBlackoutTime = 0;
 static Nextbot bots[MAX_BOTS];
 static float zBuffer[320];
+static uint32_t rngState = 0x12345678;
+static inline uint32_t fastRand() {
+    uint32_t x = rngState;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return rngState = x;
+}
 
 static bool nbLeft()  { return check(PrevPress) || (digitalRead(39) == LOW); }
 static bool nbRight() { return check(NextPress) || (digitalRead(38) == LOW); }
@@ -163,8 +171,43 @@ static void drawBot(int t, int x0, int y0, int w, int h, float dist, float scX) 
     if (dist >= zBuffer[midX] || eY <= sY) return;
     uint16_t bg = (t == 0) ? 0x18E3 : (t == 1) ? NB_DARKRED : (t == 2) ? NB_BLUE : NB_WHITE;
     spr.fillRect(sX, sY, eX - sX, eY - sY, shadeCol(bg, dist, false, normX, 0.0f));
+    }
+static void drawChaseStatic(float dist, int vH) {
+    if (inSafeZone || dist >= 8.5f) return;
+
+    float intensity = constrain((8.5f - dist) / 7.8f, 0.0f, 1.0f);
+    int specks = (int)(intensity * intensity * 240.0f) + 12;
+
+    for (int i = 0; i < specks; i++) {
+        uint32_t r = fastRand();
+        int nx = r % (tftWidth - 4);
+        int ny = (r >> 9) % vH;
+        int len = 1 + ((r >> 18) & 0x03);
+        uint8_t tone = (r >> 21) & 0x03;
+        uint16_t col = (tone == 0) ? NB_WHITE : (tone == 1) ? 0xAD55 : (tone == 2) ? NB_GRAY : NB_BLACK;
+        spr.drawFastHLine(nx, ny, len, col);
+    }
+
+    if (dist < 4.2f) {
+        int bars = (dist < 2.2f) ? 3 : 1;
+        for (int b = 0; b < bars; b++) {
+            uint32_t r = fastRand();
+            int by = r % (vH - 2);
+            int bx = (r >> 8) % (tftWidth / 2);
+            int bw = 20 + ((r >> 16) % (tftWidth / 2));
+            if (bx + bw > tftWidth) bw = tftWidth - bx;
+            spr.drawFastHLine(bx, by, bw, (r & 1) ? NB_WHITE : NB_DARKGRAY);
+            if (dist < 2.4f) spr.drawFastHLine(max(0, bx - 6), min(vH - 1, by + 1), bw, NB_RED);
+        }
+    }
+
+    if (dist < 2.3f && ((millis() / 75) % 2 == 0)) {
+        spr.drawRect(0, 0, tftWidth, vH, NB_RED);
+        spr.drawRect(1, 1, tftWidth - 2, vH - 2, NB_DARKRED);
+    }
 }
-static void resetNb() {
+
+    static void resetNb() {
     fixedBoxes = 0; blackout = false; flashlightOn = false; repairProg = 0;
     buildDualFloorMap();
     nbState = NB_PLAY;
@@ -184,8 +227,15 @@ static void resetNb() {
 
 static void render3D() {
     int vH = tftHeight - 12;
-    int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f);
-    int hor = constrain(vH / 2 + pOff, 0, vH);
+    float minD = 99.0f;
+    for (int i = 0; i < MAX_BOTS; i++) {
+        if (bots[i].floor == currentFloor) {
+            float d = sqrtf((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y));
+            if (d < minD) minD = d;
+        }
+    }
+    int shakeY = (!inSafeZone && minD < 3.2f) ? ((int)(fastRand() % 5) - 2) : 0;
+    int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f) + shakeY;
 
     spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0841 : (currentFloor == 0 ? 0x2104 : 0x4228));
     spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? 0x1082 : (currentFloor == 0 ? 0x2945 : 0x52AA));
