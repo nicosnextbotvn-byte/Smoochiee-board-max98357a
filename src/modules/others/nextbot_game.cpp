@@ -19,10 +19,10 @@
 #define NB_BROWN 0x8200
 #define NB_GRAY 0x6B4D
 #define NB_DARKGRAY 0x2104
-#define MAP_SIZE 48
+#define MAP_SIZE 64
 #define MAX_BOTS 4
 
-// 0:Trong, 1:Tuong, 2:Xe hoi/Ke go, 3:Cot, 4:San SafeZone, 6:Cua Dong, 7:Cua Mo, 8:Hop Dien Hong, 9:Hop Dien Sua, 10:Doc Tang, 12:Cua Tu Dong Mall
+// 0:Trong, 1:Tuong, 2:Xe/Ke, 3:Cot, 4:SafeZone, 6:CuaDong, 7:CuaMo, 8:HopDienHong, 9:HopDienSua, 10:DocTang, 12:CuaTuDong, 13:ShopTienLoi, 14:ShopThoiTrang, 15:KhuAmThuc
 static uint8_t worldMap[2][MAP_SIZE][MAP_SIZE];
 static uint16_t botTex[MAX_BOTS][32 * 32];
 static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
@@ -31,10 +31,10 @@ struct Nextbot { float x, y; int type; float speed; int floor; };
 enum NbState { NB_START, NB_PLAY, NB_OVER };
 static TFT_eSPI nbHost = TFT_eSPI();
 static TFT_eSprite spr = TFT_eSprite(&nbHost);
-static bool sprReady = false, inSafeZone = false, flashlightOn = true, blackout = false;
+static bool sprReady = false, inSafeZone = false, flashlightOn = false, blackout = false;
 static NbState nbState = NB_START;
 static int currentFloor = 0, fixedBoxes = 0;
-static float posX = 6.5f, posY = 6.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f, playerZ = 0.0f;
+static float posX = 8.5f, posY = 8.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f, playerZ = 0.0f;
 static int bhopCombo = 0, surviveSec = 0, escHoldProg = 0, repairProg = 0, lookObj = 0, lookMX = -1, lookMY = -1;
 static unsigned long landTime = 0, startTime = 0, nextBlackoutTime = 0;
 static Nextbot bots[MAX_BOTS];
@@ -84,38 +84,26 @@ static void buildDualFloorMap() {
             worldMap[f][i][0] = worldMap[f][i][MAP_SIZE - 1] = 1;
         }
     }
-    // TANG 1: Bai do xe khong lo 48x48
+    // TANG 1: Bai do xe khong lo 64x64
     for (int r = 6; r < MAP_SIZE - 6; r += 6) for (int c = 6; c < MAP_SIZE - 6; c += 6) worldMap[0][r][c] = 3;
     for (int r = 6; r < MAP_SIZE - 8; r += 6) for (int c = 8; c < MAP_SIZE - 9; c += 6) { worldMap[0][r][c] = 2; worldMap[0][r][c + 1] = 2; }
 
-    // TANG 2: Trung tam thuong mai nn_mall voi cac Cua Hang & Cua Tu Dong (12)
-    // Chia khu vuc cac gian hang xung quanh hanh lang trung tam
-    for (int r = 10; r < MAP_SIZE - 10; r++) {
-        worldMap[1][r][16] = 1; worldMap[1][r][31] = 1; // Vach ngan day cua hang trai & phai
-    }
-    for (int c = 1; c < MAP_SIZE - 1; c++) {
-        if (c < 16 || c > 31) { worldMap[1][20][c] = 1; worldMap[1][30][c] = 1; } // Chia 3 gian hang moi ben
-    }
-    // Dat Cua Truot Tu Dong (ma 12) noi thong cac gian hang nn_mall voi hanh lang
-    worldMap[1][14][16] = worldMap[1][15][16] = 12;
-    worldMap[1][24][16] = worldMap[1][25][16] = 12;
-    worldMap[1][34][16] = worldMap[1][35][16] = 12;
-    worldMap[1][14][31] = worldMap[1][15][31] = 12;
-    worldMap[1][24][31] = worldMap[1][25][31] = 12;
-    worldMap[1][34][31] = worldMap[1][35][31] = 12;
+    // TANG 2: Trung tam thuong mai nn_mall voi 3 khu cua hang dac trung & Cua Tu Dong (12)
+    for (int r = 10; r < MAP_SIZE - 10; r++) { worldMap[1][r][20] = 1; worldMap[1][r][43] = 1; }
+    for (int c = 1; c < MAP_SIZE - 1; c++) { if (c < 20 || c > 43) { worldMap[1][24][c] = 1; worldMap[1][42][c] = 1; } }
+    worldMap[1][16][20] = worldMap[1][17][20] = 12; worldMap[1][32][20] = worldMap[1][33][20] = 12; worldMap[1][50][20] = worldMap[1][51][20] = 12;
+    worldMap[1][16][43] = worldMap[1][17][43] = 12; worldMap[1][32][43] = worldMap[1][33][43] = 12; worldMap[1][50][43] = worldMap[1][51][43] = 12;
 
-    // Trang tri ke go (2) va cot sanh (3) ben trong cac gian hang Tang 2
-    for (int r = 12; r < MAP_SIZE - 12; r += 5) {
-        worldMap[1][r][6] = worldMap[1][r][7] = 2;
-        worldMap[1][r][40] = worldMap[1][r][41] = 2;
-        worldMap[1][r][21] = worldMap[1][r][26] = 3;
-    }
+    // Trang tri 3 khu cua hang Tang 2: Tien Loi (13), Thoi Trang (14), Am Thuc (15)
+    for (int r = 12; r < 22; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 13; worldMap[1][r][54] = worldMap[1][r][55] = 13; }
+    for (int r = 26; r < 38; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 14; worldMap[1][r][54] = worldMap[1][r][55] = 14; }
+    for (int r = 44; r < 54; r += 4) { worldMap[1][r][8] = worldMap[1][r][9] = 15; worldMap[1][r][54] = worldMap[1][r][55] = 15; }
+    for (int r = 14; r < MAP_SIZE - 14; r += 6) { worldMap[1][r][26] = worldMap[1][r][37] = 3; }
 
-    // CON DOC XE CHAY (RAMP) NOI TANG 1 LEN TANG 2 (Hang 38 -> 43, Cot 22..25)
-    for (int r = 38; r <= 43; r++) {
-        for (int c = 22; c <= 25; c++) { worldMap[0][r][c] = 10; worldMap[1][r][c] = 10; }
-        worldMap[0][r][21] = worldMap[0][r][26] = 3;
-        worldMap[1][r][21] = worldMap[1][r][26] = 3;
+    // Con doc xe chay noi Tang 1 -> Tang 2 (Hang 52 -> 57, Cot 30..33)
+    for (int r = 52; r <= 57; r++) {
+        for (int c = 30; c <= 33; c++) { worldMap[0][r][c] = 10; worldMap[1][r][c] = 10; }
+        worldMap[0][r][29] = worldMap[0][r][34] = 3; worldMap[1][r][29] = worldMap[1][r][34] = 3;
     }
 
     // Phong Safe Zone Tang 1 & Tang 2
@@ -125,44 +113,46 @@ static void buildDualFloorMap() {
     worldMap[1][4][MAP_SIZE - 3] = 6;
 
     // 3 Hop cau dao sua dien
-    worldMap[0][12][18] = 8;
-    worldMap[0][30][12] = 8;
-    worldMap[1][18][23] = 8;
+    worldMap[0][12][18] = 8; worldMap[0][36][12] = 8; worldMap[1][20][31] = 8;
 }
 
-// Nhận thêm tọa độ khoảng cách tới tâm màn hình (distFromCenter: 0.0 ở tâm -> 1.0 ở rìa)
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
     if (!blackout) {
-        // TRỜI SÁNG: Hiển thị bình thường toàn màn hình như bản cũ!
         f = 1.0f / (1.0f + d * d * 0.035f);
-        if (flashlightOn && (normX * normX + normY * normY < 0.25f)) f *= 1.25f; // Bật đèn lúc sáng thì tâm sáng hơn chút
+        if (flashlightOn && (normX * normX + normY * normY < 0.25f)) f *= 1.25f;
     } else {
-        // MẤT ĐIỆN: Tối sầm toàn bộ, chỉ sáng bên trong VÒNG TRÒN đèn pin quanh tâm (+)
-        float rSq = normX * normX + normY * normY; // Bán kính bình phương tính từ tâm màn hình
+        float rSq = normX * normX + normY * normY;
         if (flashlightOn && rSq < 0.32f) {
-            float circleFalloff = 1.0f - (rSq / 0.32f); // Sáng mạnh ở tâm vòng tròn, mờ dần ra viền tròn
+            float circleFalloff = 1.0f - (rSq / 0.32f);
             f = (1.35f / (1.0f + d * d * 0.06f)) * circleFalloff;
-        } else {
-            f = 0.04f; // Ngoài vòng tròn (hoặc khi tắt đèn): Tối như lúc chưa bật đèn!
-        }
+        } else { f = 0.04f; }
     }
     if (dark) f *= 0.78f;
     f = constrain(f, blackout ? 0.03f : 0.14f, 1.0f);
     return ((uint8_t)(((col >> 11) & 0x1F) * f) << 11) | ((uint8_t)(((col >> 5) & 0x3F) * f) << 5) | (uint8_t)((col & 0x1F) * f);
 }
 
-static void drawBot(int t, int x0, int y0, int w, int h, float dist) {
+static void drawBot(int t, int x0, int y0, int w, int h, float dist, float scX) {
     if (w < 3 || h < 3) return;
-    int sX = max(0, x0), eX = min((int)tftWidth, x0 + w), sY = max(0, y0), eY = min((int)tftHeight - 12, y0 + h);
+    int sX = max(0, x0), eX = min((int)tftWidth, x0 + w);
+    int sY = max(0, y0), eY = min((int)tftHeight - 12, y0 + h);
+    float normX = (2.0f * scX / (float)tftWidth) - 1.0f;
+
     if (botTexLoaded[t]) {
         for (int px = sX; px < eX; px++) {
             if (dist >= zBuffer[px]) continue;
+            float colNormX = (2.0f * px / (float)tftWidth) - 1.0f;
             int tx = ((px - x0) * 32) / w;
             for (int py = sY; py < eY; py++) {
                 int ty = ((py - y0) * 32) / h;
                 uint16_t col = botTex[t][ty * 32 + tx]; col = (col >> 8) | (col << 8);
-                if (col != 0x0000) spr.drawPixel(px, py, col);
+                // Tu dong tach ca nen den (0x0000) lan nen trang/gan trang (>= 0xE71C)
+                bool isTransparent = (col == 0x0000) || (((col >> 11) & 0x1F) >= 28 && ((col >> 5) & 0x3F) >= 56 && (col & 0x1F) >= 28);
+                if (!isTransparent) {
+                    uint16_t shaded = shadeCol(col, dist, false, colNormX, 0.0f);
+                    if (shaded != NB_BLACK) spr.drawPixel(px, py, shaded);
+                }
             }
         }
         return;
@@ -170,20 +160,16 @@ static void drawBot(int t, int x0, int y0, int w, int h, float dist) {
     int midX = constrain(x0 + w / 2, 0, tftWidth - 1);
     if (dist >= zBuffer[midX] || eY <= sY) return;
     uint16_t bg = (t == 0) ? 0x18E3 : (t == 1) ? NB_DARKRED : (t == 2) ? NB_BLUE : NB_WHITE;
-    spr.fillRect(sX, sY, eX - sX, eY - sY, bg);
-    int ew = max(2, w / 4), eh = max(2, h / 5);
-    uint16_t ec = (t == 1) ? NB_YELLOW : (t == 3) ? NB_BLACK : NB_WHITE;
-    spr.fillRect(x0 + w / 5, y0 + h / 4, ew, eh, ec); spr.fillRect(x0 + w - w / 5 - ew, y0 + h / 4, ew, eh, ec);
+    uint16_t shadedBg = shadeCol(bg, dist, false, normX, 0.0f);
+    if (shadedBg != NB_BLACK) spr.fillRect(sX, sY, eX - sX, eY - sY, shadedBg);
 }
 static void resetNb() {
-    fixedBoxes = 0; blackout = false; flashlightOn = true; repairProg = 0; playerZ = 0.0f;
+    fixedBoxes = 0; blackout = false; flashlightOn = false; repairProg = 0; playerZ = 0.0f;
     buildDualFloorMap();
     nbState = NB_PLAY; posX = 8.5f; posY = 8.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
     jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); nextBlackoutTime = startTime + 40000; surviveSec = 0;
-    bots[0] = {42.5f, 42.5f, 0, 0.085f, 0};
-    bots[1] = {42.5f, 6.5f,  1, 0.092f, 0};
-    bots[2] = {6.5f,  42.5f, 2, 0.108f, 1};
-    bots[3] = {24.5f, 24.5f, 3, 0.088f, 1};
+    bots[0] = {58.5f, 58.5f, 0, 0.085f, 0}; bots[1] = {58.5f, 8.5f, 1, 0.092f, 0};
+    bots[2] = {8.5f, 58.5f, 2, 0.108f, 1};  bots[3] = {32.5f, 32.5f, 3, 0.088f, 1};
 }
 
 static void render3D() {
@@ -191,11 +177,8 @@ static void render3D() {
     int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f);
     int hor = constrain(vH / 2 + pOff, 0, vH);
 
-    // 1. Vẽ Trần & Sàn bình thường khi trời sáng; tối sầm khi mất điện
     spr.fillRect(0, 0, tftWidth, hor, blackout ? 0x0000 : (currentFloor == 0 ? 0x18E3 : 0x1082));
     spr.fillRect(0, hor, tftWidth, vH - hor, blackout ? 0x0841 : (currentFloor == 0 ? 0x2945 : 0x3186));
-
-    // Nếu mất điện & đang bật đèn pin -> Vẽ quầng sáng VÒNG TRÒN trên mặt sàn/trần quanh tâm (+)
     if (blackout && flashlightOn) {
         spr.fillCircle(tftWidth / 2, vH / 2, vH / 2 - 4, 0x18E3);
         spr.fillCircle(tftWidth / 2, vH / 2, vH / 3, 0x2945);
@@ -210,24 +193,20 @@ static void render3D() {
         float sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
 
         int steps = 0, rampHit = 0; float rampDist = 0, rampFrac = 0;
-        while (!hit && steps < 20) {
+        while (!hit && steps < 22) {
             if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
             if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
             uint8_t cell = worldMap[currentFloor][mX][mY];
 
             if (cell == 10 && !rampHit) {
-                rampHit = 1;
-                rampDist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY));
-                rampFrac = constrain((mX - 38.0f) / 5.0f, 0.1f, 1.0f);
+                rampHit = 1; rampDist = max(0.1f, (side == 0) ? (sDX - dDX) : (sDY - dDY));
+                rampFrac = constrain((mX - 52.0f) / 5.0f, 0.1f, 1.0f);
                 if (currentFloor == 1) rampFrac = 1.0f - rampFrac;
             }
-            // Cua tu dong Mall (12): Tu dong mo ra khi nguoi choi den gan (< 2.5 o)!
             if (cell == 12) {
                 float dDoor = sqrtf((posX - mX - 0.5f) * (posX - mX - 0.5f) + (posY - mY - 0.5f) * (posY - mY - 0.5f));
-                if (dDoor >= 2.6f) hit = 12; // Dong kin khi o xa, mo toang khi lai gan!
-            } else if (cell != 0 && cell != 4 && cell != 7 && cell != 10) {
-                hit = cell;
-            }
+                if (dDoor >= 2.6f) hit = 12;
+            } else if (cell != 0 && cell != 4 && cell != 7 && cell != 10) hit = cell;
             if (x == tftWidth / 2 && cell == 7 && (sDX < 2.2f || sDY < 2.2f)) { lookObj = 7; lookMX = mX; lookMY = mY; }
             steps++;
         }
@@ -249,12 +228,13 @@ static void render3D() {
                 else if (hit == 6) bc = (tx == 12) ? NB_YELLOW : NB_GREEN;
                 else if (hit == 8) bc = ((tx >= 5 && tx <= 10)) ? (blackout ? NB_RED : NB_CYAN) : NB_DARKGRAY;
                 else if (hit == 9) bc = ((tx >= 5 && tx <= 10)) ? NB_GREEN : NB_DARKGRAY;
-                else if (hit == 12) bc = (tx == 0 || tx == 7 || tx == 8 || tx == 15) ? NB_WHITE : NB_CYAN; // Cua kinh tu dong nn_mall
+                else if (hit == 12) bc = (tx == 0 || tx == 7 || tx == 8 || tx == 15) ? NB_WHITE : NB_CYAN;
+                else if (hit == 13) bc = (tx % 4 < 2) ? NB_GREEN : NB_WHITE;
+                else if (hit == 14) bc = (tx >= 4 && tx <= 11) ? NB_CYAN : 0x780F;
+                else if (hit == 15) bc = ((tx / 2) % 2 == 0) ? NB_ORANGE : NB_WHITE;
 
-                // Vẽ cột tường theo từng đoạn dọc nhỏ hoặc truyền camX vào shadeCol
                 uint16_t shaded = shadeCol(bc, dist, side == 1, camX, 0.0f);
-                spr.fillRect(x, dS, 2, len, shaded);
-                
+                if (shaded != NB_BLACK) spr.fillRect(x, dS, 2, len, shaded);
 
                 if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) {
                     uint16_t glow = (hit == 8) ? NB_YELLOW : NB_WHITE;
@@ -273,9 +253,7 @@ static void render3D() {
                 if (edgeCol != NB_BLACK) spr.fillRect(x, rTop, 2, 2, edgeCol);
             }
         }
-
-        }
-    
+    }
     int ord[MAX_BOTS] = {0, 1, 2, 3}; float dSq[MAX_BOTS], minD = 99.0f;
     for (int i = 0; i < MAX_BOTS; i++) {
         dSq[i] = (bots[i].floor == currentFloor) ? ((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y)) : 9999.0f;
@@ -286,13 +264,12 @@ static void render3D() {
         int id = ord[i]; if (bots[id].floor != currentFloor) continue;
         float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
         float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
-        if (ty > 0.15f && ty < 20.0f) {
+        if (ty > 0.15f && ty < 22.0f) {
             int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty));
-            drawBot(bots[id].type, scX - sH / 2, vH / 2 - sH / 2 + pOff, sH, sH, ty);
+            drawBot(bots[id].type, scX - sH / 2, vH / 2 - sH / 2 + pOff, sH, sH, ty, (float)scX);
         }
     }
 
-    // Vẽ Tâm ngắm chữ thập (+) chính giữa màn hình
     int cx = tftWidth / 2, cy = vH / 2;
     spr.drawFastHLine(cx - 4, cy, 9, flashlightOn ? NB_WHITE : NB_GRAY);
     spr.drawFastVLine(cx, cy - 4, 9, flashlightOn ? NB_WHITE : NB_GRAY);
@@ -307,8 +284,7 @@ static void render3D() {
         spr.setTextColor(NB_YELLOW); spr.setCursor(cx - 45, vH - 12); spr.print("[GIU DUOI]: SUA DIEN");
     }
 
-    // Minimap 48x48 thu gon (24x24px, ti le 2 o = 1 pixel)
-    int mmX = tftWidth - 27, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 26, 26, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 26, 26, NB_GRAY);
+    int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
     for (int r = 0; r < MAP_SIZE; r += 2) for (int c = 0; c < MAP_SIZE; c += 2) {
         uint8_t cell = worldMap[currentFloor][r][c];
         if (cell) spr.drawPixel(mmX + c / 2, mmY + r / 2, (cell == 4 || cell == 6 || cell == 7) ? NB_GREEN : (cell == 8) ? NB_RED : (cell == 10 || cell == 12) ? NB_CYAN : NB_DARKGRAY);
@@ -327,6 +303,7 @@ static void render3D() {
 }
 
 void nextbot_setup() {
+    flashlightOn = false; blackout = false;
     if (!sprReady) { spr.setColorDepth(16); spr.createSprite(tftWidth, tftHeight); sprReady = true; }
     loadBotImagesFromSD(); nbState = NB_START; spr.fillSprite(NB_BLACK); spr.fillRect(8, 6, tftWidth - 16, 20, NB_RED);
     spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_RED); spr.setCursor(tftWidth / 2 - 48, 12); spr.print("NICO'S NEXTBOTS 3D");
@@ -351,7 +328,7 @@ void nextbot_loop() {
         surviveSec = (now - startTime) / 1000;
         if (!blackout && now >= nextBlackoutTime) {
             blackout = true; fixedBoxes = 0;
-            worldMap[0][12][18] = worldMap[0][30][12] = worldMap[1][18][23] = 8;
+            worldMap[0][12][18] = worldMap[0][36][12] = worldMap[1][20][31] = 8;
             nbSfx("alert", 160, 250);
         }
 
@@ -383,13 +360,12 @@ void nextbot_loop() {
         if (nbOk()) {
             float nx = posX + dirX * spd, ny = posY + dirY * spd;
             uint8_t cx = worldMap[currentFloor][(int)nx][(int)posY], cy = worldMap[currentFloor][(int)posX][(int)ny];
-            // Cho phep di qua san (0), SafeZone (4), Cua mo (7), Doc (10) va Cua tu dong Mall (12)
             if (cx == 0 || cx == 4 || cx == 7 || cx == 10 || cx == 12) posX = nx;
             if (cy == 0 || cy == 4 || cy == 7 || cy == 10 || cy == 12) posY = ny;
         }
         int pr = (int)posX, pc = (int)posY;
-        if (pr >= 38 && pr <= 43 && pc >= 22 && pc <= 25) {
-            playerZ = constrain((posX - 38.0f) / 5.0f, 0.0f, 1.0f);
+        if (pr >= 52 && pr <= 57 && pc >= 30 && pc <= 33) {
+            playerZ = constrain((posX - 52.0f) / 5.0f, 0.0f, 1.0f);
             currentFloor = (playerZ >= 0.5f) ? 1 : 0;
         } else { playerZ = (currentFloor == 1) ? 1.0f : 0.0f; }
         inSafeZone = (worldMap[currentFloor][(int)posX][(int)posY] == 4);
@@ -405,7 +381,7 @@ void nextbot_loop() {
                 for (int k = 0; k < 8; k++) {
                     float nx = bots[i].x + dir8X[k] * bSpd, ny = bots[i].y + dir8Y[k] * bSpd;
                     uint8_t bc = worldMap[currentFloor][(int)nx][(int)ny];
-                    if (bc == 0 || bc == 12) { // Bot cung co the di qua cua tu dong Mall (12)
+                    if (bc == 0 || bc == 12) {
                         float nd = sqrtf((posX - nx) * (posX - nx) + (posY - ny) * (posY - ny));
                         if ((!inSafeZone && nd < bestScore) || (inSafeZone && nd > bestScore)) { bestScore = nd; bestDir = k; }
                     }
@@ -413,14 +389,17 @@ void nextbot_loop() {
                 if (bestDir != -1) { bots[i].x += dir8X[bestDir] * bSpd; bots[i].y += dir8Y[bestDir] * bSpd; }
             }
             if (d < 0.48f && !inSafeZone) {
-                nbState = NB_OVER; nbSfx("jumpscare", 180, 350); spr.fillSprite(NB_DARKRED); drawBot(bots[i].type, tftWidth / 2 - 36, 8, 72, 72, 0.1f);
+                nbState = NB_OVER; nbSfx("jumpscare", 180, 350); spr.fillSprite(NB_DARKRED);
+                bool oldBo = blackout; blackout = false;
+                drawBot(bots[i].type, tftWidth / 2 - 36, 8, 72, 72, 0.1f, tftWidth / 2.0f);
+                blackout = oldBo;
                 spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight - 28); spr.print("BAN DA BI BAT!");
                 spr.setTextColor(NB_YELLOW, NB_DARKRED); spr.setCursor(tftWidth / 2 - 48, tftHeight - 16); spr.printf("SONG SOT: %d GIAY", surviveSec);
                 tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); break;
             }
         }
-             if (nbState == NB_PLAY && nearD < 4.8f && !inSafeZone && (now - lastBeep > (unsigned long)(nearD * 150))) { lastBeep = now; nbSfx("alert", 320, 20); }
-            if (nbState == NB_PLAY) render3D();
-             delay(1);
+if (nbState == NB_PLAY && nearD < 4.8f && !inSafeZone && (now - lastBeep > (unsigned long)(nearD * 150))) { lastBeep = now; nbSfx("alert", 320, 20); }
+if (nbState == NB_PLAY) render3D();
+delay(1);
 }
 }
