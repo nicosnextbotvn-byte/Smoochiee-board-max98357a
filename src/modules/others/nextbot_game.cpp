@@ -76,16 +76,7 @@ static void loadBotImagesFromSD() {
     }
 }
 
-static void buildSafeRoom(int r0, int c0, int doorSide) {
-    for (int r = r0; r < r0 + 4; r++) {
-        for (int c = c0; c < c0 + 4; c++) {
-            if (r == r0 || r == r0 + 3 || c == c0 || c == c0 + 3) worldMap[r][c] = 1;
-            else worldMap[r][c] = 4;
-        }
-    }
-    if (doorSide == 0) worldMap[r0 + 3][c0 + 1] = 6;
-    else worldMap[r0][c0 + 1] = 6;
-}
+
 
 // 0:Trong, 1:Tuong, 2:Xe hoi/Thung hang, 3:Cot, 4:San SafeZone, 6:Cua Dong, 7:Cua Mo, 8:Hop Dien Hong, 9:Hop Dien Sua, 10:Duong Doc (Ramp)
 
@@ -299,7 +290,7 @@ void nextbot_loop() {
         surviveSec = (now - startTime) / 1000;
         if (!blackout && now >= nextBlackoutTime) {
             blackout = true; fixedBoxes = 0;
-            worldMap[6][11] = worldMap[16][6] = worldMap[16][21] = 8; // Ca 3 hop dien deu hong (mau do)
+            worldMap[0][6][11] = worldMap[0][16][6] = worldMap[1][4][15] = 8; // 2 hop o Tang 1, 1 hop o Tang 2// Ca 3 hop dien deu hong (mau do)
             nbSfx("alert", 160, 250);
         }
 
@@ -308,13 +299,13 @@ void nextbot_loop() {
             if (lookObj == 8 && blackout && lookMX >= 0) {
                 repairProg = min(100, repairProg + 3);
                 if (repairProg >= 100) {
-                    worldMap[lookMX][lookMY] = 9; // Danh dau hop dien nay da sua xong (mau xanh)
+                    worldMap[currentFloor][lookMX][lookMY] = 9; // Danh dau hop dien nay da sua xong (mau xanh)// Danh dau hop dien nay da sua xong (mau xanh)
                     fixedBoxes++; repairProg = 0; nbSfx("jump", 900 + fixedBoxes * 150, 80);
                     if (fixedBoxes >= 3) { blackout = false; nextBlackoutTime = now + 45000; } // Sua du 3/3 hop moi sang den!
                 }
             } else if (!dnLk) {
                 dnLk = true;
-                if ((lookObj == 6 || lookObj == 7) && lookMX >= 0) { worldMap[lookMX][lookMY] = (lookObj == 6) ? 7 : 6; nbSfx("jump", 500, 35); }
+                if ((lookObj == 6 || lookObj == 7) && lookMX >= 0) { worldMap[currentFloor][lookMX][lookMY] = (lookObj == 6) ? 7 : 6; nbSfx("jump", 500, 35); }
                 else { flashlightOn = !flashlightOn; nbSfx("jump", flashlightOn ? 800 : 400, 20); }
             }
         } else { dnLk = false; repairProg = 0; }
@@ -359,7 +350,7 @@ void nextbot_loop() {
                 int bestDir = -1; float bestScore = inSafeZone ? -9999.0f : 9999.0f;
                 for (int k = 0; k < 8; k++) {
                     float nx = bots[i].x + dir8X[k] * bSpd, ny = bots[i].y + dir8Y[k] * bSpd;
-                    if (worldMap[(int)nx][(int)ny] == 0) {
+                    if (worldMap[currentFloor][(int)nx][(int)ny] == 0) {
                         float nd = sqrtf((posX - nx) * (posX - nx) + (posY - ny) * (posY - ny));
                         if ((!inSafeZone && nd < bestScore) || (inSafeZone && nd > bestScore)) { bestScore = nd; bestDir = k; }
                     }
