@@ -170,7 +170,7 @@ static void drawBot(int t, int x0, int y0, int w, int h, float dist) {
 
 static void resetNb() {
     fixedBoxes = 0; blackout = false; flashlightOn = true; repairProg = 0;
-    buildFloorMap(0);
+    buildDualFloorMap();
     nbState = NB_PLAY; posX = 6.5f; posY = 2.5f; dirX = 1.0f; dirY = 0.0f; planeX = 0.0f; planeY = 0.66f;
     jumpZ = 0; jumpVel = 0; bhopCombo = 0; startTime = millis(); nextBlackoutTime = startTime + 35000; surviveSec = 0;
     // Tang toc do bot len dang ke (0.082 -> 0.105) de duoi rat hon!
@@ -200,7 +200,8 @@ static void render3D() {
         while (!hit && steps < 18) {
             if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
             if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
-            uint8_t cell = worldMap[mX][mY];
+            uint8_t cell = worldMap[currentFloor][mX][mY];
+        
             // San SafeZone (4), Cua mo (7) va Duong doc (10) cho phep nhin & di qua
             if (cell != 0 && cell != 4 && cell != 7 && cell != 10) hit = cell;
             if (x == tftWidth / 2 && cell == 7 && (sDX < 2.2f || sDY < 2.2f)) { lookObj = 7; lookMX = mX; lookMY = mY; }
@@ -259,7 +260,7 @@ static void render3D() {
     }
 
     int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
-    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[r][c] == 4 || worldMap[r][c] == 6 || worldMap[r][c] == 7) ? NB_GREEN : (worldMap[r][c] == 8) ? NB_RED : (worldMap[r][c] == 10) ? NB_CYAN : NB_DARKGRAY);
+    for (int r = 0; r < MAP_SIZE; r++) for (int c = 0; c < MAP_SIZE; c++) if (worldMap[currentFloor][r][c]) spr.drawPixel(mmX + c, mmY + r, (worldMap[currentFloor][r][c] == 4 || worldMap[currentFloor][r][c] == 6 || worldMap[currentFloor][r][c] == 7) ? NB_GREEN : (worldMap[currentFloor][r][c] == 8) ? NB_RED : (worldMap[currentFloor][r][c] == 10) ? NB_CYAN : NB_DARKGRAY);
     spr.fillRect(mmX + (int)posY, mmY + (int)posX, 2, 2, NB_YELLOW);
     for (int i = 0; i < MAX_BOTS; i++) if (bots[i].floor == currentFloor) spr.fillRect(mmX + (int)bots[i].y, mmY + (int)bots[i].x, 2, 2, NB_RED);
 
