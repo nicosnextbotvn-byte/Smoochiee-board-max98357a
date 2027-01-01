@@ -261,7 +261,7 @@ static void render3D() {
         float dDX = (rDX == 0) ? 1e30f : fabsf(1.0f / rDX), dDY = (rDY == 0) ? 1e30f : fabsf(1.0f / rDY);
         float sDX = (rDX < 0) ? (posX - mX) * dDX : (mX + 1.0f - posX) * dDX, sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
         int steps = 0, rampHit = 0; float rampDist = 0, rampFrac = 0;
-        while (!hit && steps < 22) {
+        while (!hit && steps < 48) {
             if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
             if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
             uint8_t cell = worldMap[currentFloor][mX][mY];
