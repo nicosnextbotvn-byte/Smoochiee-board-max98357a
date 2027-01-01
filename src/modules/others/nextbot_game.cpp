@@ -23,13 +23,16 @@
 #define NB_OLDPOSTER 0xCE52
 #define MAP_SIZE 64
 #define MAX_BOTS 4
+#define MAX_PLAYERS 3
 
 // 0:Trong, 1:Tuong, 2:Xe/Ke, 3:Cot, 4:SafeZone, 6:CuaDong, 7:CuaMo, 8:HopDienHong, 9:HopDienSua, 10:DocTang, 12:CuaTuDong, 13:ShopTienLoi, 14:ShopThoiTrang, 15:KhuAmThuc, 16:PosterCu, 17:GheBang, 18:MayBanNuoc
-static uint8_t worldMap[2][MAP_SIZE][MAP_SIZE];
+static uint8_t worldMap[3][MAP_SIZE][MAP_SIZE];
 static uint16_t botTex[MAX_BOTS][32 * 32];
 static bool botTexLoaded[MAX_BOTS] = {false, false, false, false};
 
 struct Nextbot { float x, y; int type; float speed; int floor; };
+struct BotPlayer { float x, y; int floor; uint16_t shirtCol; unsigned long respawnTime; bool alive; };
+static BotPlayer allies[MAX_PLAYERS];
 enum NbState { NB_START, NB_SETTINGS, NB_PLAY, NB_JUMPSCARE, NB_OVER };
 static TFT_eSPI nbHost = TFT_eSPI();
 static TFT_eSprite spr = TFT_eSprite(&nbHost);
@@ -145,7 +148,23 @@ static void buildDualFloorMap() {
     for (int r = 1; r < 5; r++) for (int c = MAP_SIZE - 5; c < MAP_SIZE - 1; c++) worldMap[1][r][c] = (r == 4 || c == MAP_SIZE - 5) ? 1 : 4;
     worldMap[1][4][MAP_SIZE - 3] = 6;
     worldMap[0][12][18] = 8; worldMap[0][36][12] = 8; worldMap[1][20][31] = 8;
+        // TANG BI MAT (currentFloor == 2): THE BACKROOMS LEVEL 0
+    for (int r = 0; r < MAP_SIZE; r++) {
+        for (int c = 0; c < MAP_SIZE; c++) {
+            if (r == 0 || r == MAP_SIZE - 1 || c == 0 || c == MAP_SIZE - 1) worldMap[2][r][c] = 26;
+            else if ((r % 6 == 0 && c % 4 != 0) || (c % 6 == 0 && r % 4 != 0)) worldMap[2][r][c] = 26;
+            else if (r % 8 == 3 && c % 8 == 3) worldMap[2][r][c] = 27; // Cot vuong giay dan tuong vang
+        }
+    }
+    // Don sach khu vuc dap xuong & dat cong thoat (28) o goc xa Backrooms
+    for (int r = 2; r < 6; r++) for (int c = 2; c < 6; c++) worldMap[2][r][c] = 0;
+    worldMap[2][MAP_SIZE - 4][MAP_SIZE - 4] = 28; // Cong thoat Backrooms ve Tang 1
+
+    // Cong Noclip bi mat (28) giau o goc khuat Tang 1 (hang 3, cot 60)
+    worldMap[0][3][MAP_SIZE - 4] = 28;
+
 }
+
 
 
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
@@ -227,6 +246,33 @@ static void drawChaseStatic(float dist, int vH) {
         spr.drawRect(1, 1, tftWidth - 2, vH - 2, NB_DARKRED);
     }
 }
+static void drawAlly(int idx, int scX, int sH, float dist, int pOff, int vH) {
+    if (sH < 4) return;
+    int w = max(3, sH / 2);
+    int x0 = scX - w / 2;
+    int y0 = vH / 2 - sH / 2 + pOff;
+    int midX = constrain(scX, 0, tftWidth - 1);
+    if (dist >= zBuffer[midX]) return;
+
+    int sX = max(0, x0), eX = min((int)tftWidth, x0 + w);
+    int sY = max(0, y0), eY = min(vH, y0 + sH);
+    if (eX <= sX || eY <= sY) return;
+
+    float normX = (2.0f * scX / (float)tftWidth) - 1.0f;
+    int headH = max(2, sH / 4);
+    int bodyH = max(2, (sH * 2) / 5);
+
+    // Dau (mau da)
+    spr.fillRect(sX, sY, eX - sX, min(headH, eY - sY), shadeCol(0xFD55, dist, false, normX, 0.0f));
+    // Than ao (mau rieng tung nguoi)
+    int by = sY + headH;
+    if (by < eY) spr.fillRect(sX, by, eX - sX, min(bodyH, eY - by), shadeCol(allies[idx].shirtCol, dist, false, normX, 0.0f));
+    // Quan (xam dam)
+    int ly = by + bodyH;
+    if (ly < eY) spr.fillRect(sX, ly, eX - sX, eY - ly, shadeCol(0x2104, dist, false, normX, 0.0f));
+    // Vong sang den pin khi mat dien
+    if (blackout && sH > 8) spr.fillCircle(scX, by + bodyH / 2, max(2, sH / 6), NB_YELLOW);
+}
 
     static void resetNb() {
     fixedBoxes = 0; blackout = false; flashlightOn = false; repairProg = 0;
@@ -244,7 +290,12 @@ static void drawChaseStatic(float dist, int vH) {
 
     bots[0] = {58.5f, 58.5f, 0, 0.085f, 0}; bots[1] = {58.5f, 8.5f, 1, 0.092f, 0};
     bots[2] = {8.5f, 58.5f, 2, 0.108f, 1};  bots[3] = {32.5f, 32.5f, 3, 0.088f, 1};
-}
+    allies[0] = {10.5f, 10.5f, 0, NB_RED, 0, true};
+    allies[1] = {31.5f, 18.5f, 1, NB_GREEN, 0, true};
+    allies[2] = {31.5f, 45.5f, 1, NB_YELLOW, 0, true};
+        
+  }
+
 
 static void render3D() {
     int vH = tftHeight - 12;
@@ -267,6 +318,7 @@ static void render3D() {
             spr.fillCircle(tftWidth / 2, vH / 2, vH / 3, 0x2945);
         }
     } else if (currentFloor == 0) {
+
         // TANG 1: Tran xam nham (0x2945) + Den huynh quang trang, San nhua duong toi sam (0x1082)
         spr.fillRect(0, 0, tftWidth, hor, 0x2945);
         spr.fillRect(0, hor, tftWidth, vH - hor, 0x1082);
@@ -274,7 +326,7 @@ static void render3D() {
             spr.fillRect(tftWidth / 2 - 46, hor / 4, 92, 3, NB_WHITE);
             spr.fillRect(tftWidth / 2 - 28, (hor * 2) / 3, 56, 2, 0xCE79);
         }
-    } else {
+    } else if (currentFloor == 1) {
         // TANG 2: Tran thach cao xam xanh (0x31A6) khac han san lat gach caro (0x7BEF / 0x5AEB)
         spr.fillRect(0, 0, tftWidth, hor, 0x31A6);
         if (hor > 16) spr.fillRect(tftWidth / 2 - 20, hor / 3, 40, 2, NB_CREAM);
@@ -283,8 +335,18 @@ static void render3D() {
             uint16_t tileCol = ((rowD + (int)(posX + posY)) & 1) ? 0x7BEF : 0x5AEB;
             spr.fillRect(0, y, tftWidth, min(3, vH - y), tileCol);
         }
-    }
-
+    
+    } else if (currentFloor == 2) {
+        // THE BACKROOMS: Tran tha o luoi vang nhat (0x9C60) + Den tuyp day dac, Tham am vang nau (0x7360)
+        spr.fillRect(0, 0, tftWidth, hor, 0x9C60);
+        spr.fillRect(0, hor, tftWidth, vH - hor, 0x7360);
+        if (hor > 14) {
+            for (int lx = 16; lx < tftWidth - 16; lx += 44) {
+                spr.fillRect(lx, hor / 4, 24, 3, NB_WHITE);
+                spr.fillRect(lx + 4, (hor * 2) / 3, 16, 2, NB_CREAM);
+            }
+        }
+        }
 
 
     lookObj = 0; lookMX = -1; lookMY = -1;
@@ -406,6 +468,15 @@ static void render3D() {
             drawBot(bots[id].type, scX - sH / 2, vH / 2 - sH / 2 + pOff, sH, sH, ty, (float)scX);
         }
     }
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (!allies[i].alive || allies[i].floor != currentFloor) continue;
+        float sx = allies[i].x - posX, sy = allies[i].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY);
+        float tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
+        if (ty > 0.2f && ty < 22.0f) {
+            int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty));
+            drawAlly(i, scX, sH, ty, pOff, vH);
+        }
+    }
 
     drawChaseStatic(minD, vH);
 
@@ -438,6 +509,8 @@ static void render3D() {
     }
 
     spr.fillRect(mmX + (int)posY / 2, mmY + (int)posX / 2, 2, 2, NB_YELLOW);
+        for (int i = 0; i < MAX_PLAYERS; i++) if (allies[i].alive && allies[i].floor == currentFloor) spr.fillRect(mmX + (int)allies[i].y / 2, mmY + (int)allies[i].x / 2, 2, 2, NB_CYAN);
+    
     for (int i = 0; i < MAX_BOTS; i++) if (bots[i].floor == currentFloor) spr.fillRect(mmX + (int)bots[i].y / 2, mmY + (int)bots[i].x / 2, 2, 2, NB_RED);
 
     spr.fillRect(0, vH, tftWidth, 12, NB_BLACK); spr.setTextSize(1); spr.setTextColor(NB_WHITE, NB_BLACK); spr.setCursor(3, vH + 2); spr.printf("T%d %ds", currentFloor + 1, surviveSec);
@@ -610,15 +683,59 @@ void nextbot_loop() {
         if (nbOk()) {
             float nx = posX + dirX * spd, ny = posY + dirY * spd;
             uint8_t cx = worldMap[currentFloor][(int)nx][(int)posY], cy = worldMap[currentFloor][(int)posX][(int)ny];
-            if (cx == 0 || cx == 4 || cx == 7 || cx == 10 || cx == 12) posX = nx;
-            if (cy == 0 || cy == 4 || cy == 7 || cy == 10 || cy == 12) posY = ny;
+            if (cx == 28 || cy == 28) {
+                nbSfx("alert", 110, 300);
+                if (currentFloor == 0) {
+                    currentFloor = 2; playerZ = 2.0f; posX = 3.5f; posY = 3.5f; // Bi hut Noclip vao Backrooms
+                } else {
+                    currentFloor = 0; playerZ = 0.0f; posX = 2.5f; posY = 2.5f; // Thoat khoi Backrooms ve Tang 1
+                }
+            } else {
+                if (cx == 0 || cx == 4 || cx == 7 || cx == 10 || cx == 12) posX = nx;
+                if (cy == 0 || cy == 4 || cy == 7 || cy == 10 || cy == 12) posY = ny;
+            }
         }
         int pr = (int)posX, pc = (int)posY;
-        if (pr >= 52 && pr <= 57 && pc >= 30 && pc <= 33) {
+        if (currentFloor != 2 && pr >= 52 && pr <= 57 && pc >= 30 && pc <= 33) {
             playerZ = constrain((posX - 52.0f) / 5.0f, 0.0f, 1.0f);
             currentFloor = (playerZ >= 0.5f) ? 1 : 0;
-        } else { playerZ = (currentFloor == 1) ? 1.0f : 0.0f; }
+        } else { playerZ = (float)currentFloor; }
+
         inSafeZone = (worldMap[currentFloor][(int)posX][(int)posY] == 4);
+        // AI 3 Bot Player: Tu chay tron Nextbot, chuyen tang & hoi sinh sau 8 giay
+        for (int p = 0; p < MAX_PLAYERS; p++) {
+            if (!allies[p].alive) {
+                if (now >= allies[p].respawnTime) {
+                    allies[p].alive = true;
+                    allies[p].floor = random(2);
+                    allies[p].x = (allies[p].floor == 0) ? 2.5f : 2.5f;
+                    allies[p].y = (allies[p].floor == 0) ? 2.5f : (MAP_SIZE - 3.5f);
+                }
+                continue;
+            }
+            if (allies[p].floor != currentFloor && (surviveSec % 10 == 0) && (fastRand() % 20 == 0)) allies[p].floor = currentFloor;
+            float bestSc = -9999.0f; int bDir = -1;
+            for (int k = 0; k < 8; k++) {
+                float nx = allies[p].x + dir8X[k] * 0.088f, ny = allies[p].y + dir8Y[k] * 0.088f;
+                uint8_t c = worldMap[allies[p].floor][(int)nx][(int)ny];
+                if (c == 0 || c == 4 || c == 12) {
+                    float minB = 99.0f;
+                    for (int b = 0; b < MAX_BOTS; b++) if (bots[b].floor == allies[p].floor) {
+                        float bd = sqrtf((nx - bots[b].x) * (nx - bots[b].x) + (ny - bots[b].y) * (ny - bots[b].y));
+                        if (bd < minB) minB = bd;
+                    }
+                    float sc = minB + ((fastRand() % 10) * 0.05f);
+                    if (sc > bestSc) { bestSc = sc; bDir = k; }
+                }
+            }
+            if (bDir != -1) { allies[p].x += dir8X[bDir] * 0.088f; allies[p].y += dir8Y[bDir] * 0.088f; }
+            for (int b = 0; b < MAX_BOTS; b++) {
+                if (bots[b].floor == allies[p].floor && worldMap[allies[p].floor][(int)allies[p].x][(int)allies[p].y] != 4) {
+                    float bd = sqrtf((allies[p].x - bots[b].x) * (allies[p].x - bots[b].x) + (allies[p].y - bots[b].y) * (allies[p].y - bots[b].y));
+                    if (bd < 0.5f) { allies[p].alive = false; allies[p].respawnTime = now + 8000; nbSfx("alert", 480, 40); break; }
+                }
+            }
+        }
 
         float nearD = 99.0f;
         for (int i = 0; i < MAX_BOTS; i++) {
