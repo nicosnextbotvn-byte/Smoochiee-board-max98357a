@@ -150,7 +150,7 @@ static void buildDualFloorMap() {
             }
         }
     }
-
+}
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
     if (!blackout) {
