@@ -86,7 +86,7 @@ static void loadBotImagesFromSD() {
     }
 }
 
-static void buildDualFloorMap() {
+
 static void buildDualFloorMap() {
     memset(worldMap, 0, sizeof(worldMap));
     for (int f = 0; f < 2; f++) {
