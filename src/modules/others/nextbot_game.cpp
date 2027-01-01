@@ -152,20 +152,21 @@ static void buildDualFloorMap() {
     }
 }
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
+    if (d >= 8.5f) return NB_BLACK;
     float f = 0.0f;
     if (!blackout) {
-        f = 1.0f / (1.0f + d * d * 0.032f);
-        if (flashlightOn && (normX * normX + normY * normY < 0.25f)) f *= 1.25f;
+        f = (1.0f - d / 8.5f) / (1.0f + d * 0.08f);
+        if (flashlightOn && (normX * normX + normY * normY < 0.25f)) f *= 1.35f;
     } else {
         float rSq = normX * normX + normY * normY;
-        if (flashlightOn && rSq < 0.34f) f = (1.35f / (1.0f + d * d * 0.055f)) * (1.0f - (rSq / 0.34f));
-        else f = 0.08f;
+        if (flashlightOn && rSq < 0.34f) f = (1.35f / (1.0f + d * d * 0.07f)) * (1.0f - (rSq / 0.34f)) * (1.0f - d / 8.5f);
+        else f = 0.06f * (1.0f - d / 8.5f);
     }
     if (dark) f *= 0.78f;
-    f = constrain(f, blackout ? 0.06f : 0.16f, 1.0f);
-    uint8_t r = max(1, (int)(((col >> 11) & 0x1F) * f));
-    uint8_t g = max(2, (int)(((col >> 5) & 0x3F) * f));
-    uint8_t b = max(1, (int)((col & 0x1F) * f));
+    f = constrain(f, 0.0f, 1.0f);
+    uint8_t r = (uint8_t)(((col >> 11) & 0x1F) * f);
+    uint8_t g = (uint8_t)(((col >> 5) & 0x3F) * f);
+    uint8_t b = (uint8_t)((col & 0x1F) * f);
     return (r << 11) | (g << 5) | b;
 }
 static void drawBot(int t, int x0, int y0, int w, int h, float dist, float scX) {
@@ -257,10 +258,12 @@ static void render3D() {
     int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f) + shakeY;
     int hor = constrain(vH / 2 + pOff, 0, vH);
 
-    float rDX0 = dirX - planeX, rDY0 = dirY - planeY, rDX1 = dirX + planeX, rDY1 = dirY + planeY;
+        float rDX0 = dirX - planeX, rDY0 = dirY - planeY, rDX1 = dirX + planeX, rDY1 = dirY + planeY;
     for (int y = 0; y < hor; y += 2) {
         int p = hor - y; if (p <= 0) p = 1;
-        float rD = (0.5f * vH) / p, stX = rD * (rDX1 - rDX0) / tftWidth, stY = rD * (rDY1 - rDY0) / tftWidth;
+        float rD = (0.5f * vH) / p;
+        if (rD >= 8.5f) { spr.fillRect(0, y, tftWidth, 2, NB_BLACK); continue; }
+        float stX = rD * (rDX1 - rDX0) / tftWidth, stY = rD * (rDY1 - rDY0) / tftWidth;
         float wx = posX + rD * rDX0, wy = posY + rD * rDY0;
         for (int x = 0; x < tftWidth; x += 2) {
             int cx = (int)wx, cy = (int)wy; float fx = wx - cx, fy = wy - cy;
@@ -272,20 +275,22 @@ static void render3D() {
     }
     for (int y = max(0, hor); y < vH; y += 2) {
         int p = y - hor; if (p <= 0) p = 1;
-        float rD = (0.5f * vH) / p, stX = rD * (rDX1 - rDX0) / tftWidth, stY = rD * (rDY1 - rDY0) / tftWidth;
+        float rD = (0.5f * vH) / p;
+        if (rD >= 8.5f) { spr.fillRect(0, y, tftWidth, 2, NB_BLACK); continue; }
+        float stX = rD * (rDX1 - rDX0) / tftWidth, stY = rD * (rDY1 - rDY0) / tftWidth;
         float wx = posX + rD * rDX0, wy = posY + rD * rDY0;
         for (int x = 0; x < tftWidth; x += 2) {
             int cx = (int)wx, cy = (int)wy; float fx = wx - cx, fy = wy - cy; uint16_t col;
             if (currentFloor == 2) col = 0x7360;
             else if (currentFloor == 0) {
                 float pd = sinf(wx * 1.15f + cosf(wy * 1.35f)) + cosf(wx * 0.65f - wy * 0.85f);
-                col = (pd > 1.15f) ? 0x1926 : 0x4A69; // Vung nuoc ngau nhien tren san be tong tang 1
+                col = (pd > 1.15f) ? 0x1926 : 0x4A69;
             } else {
                 uint8_t h = (uint8_t)((cx * 73 + cy * 151) ^ (cx * 19));
                 bool trash = ((h & 31) == 7) && (fx > 0.25f && fx < 0.75f) && (fy > 0.25f && fy < 0.75f);
-                if (trash) col = ((int)(fx * 10 + fy * 10) % 2) ? 0x62CA : NB_CREAM; // Bai rac/giay vun tang 2
-                else if (fx < 0.05f || fy < 0.05f) col = 0x6B4D; // Mach gach vuong
-                else col = (h % 3 == 0) ? 0xAD55 : ((h % 3 == 1) ? 0x9492 : 0xBDF7); // Gach vuong lech mau nn_mall
+                if (trash) col = ((int)(fx * 10 + fy * 10) % 2) ? 0x62CA : NB_CREAM;
+                else if (fx < 0.05f || fy < 0.05f) col = 0x6B4D;
+                else col = (h % 3 == 0) ? 0xAD55 : ((h % 3 == 1) ? 0x9492 : 0xBDF7);
             }
             spr.fillRect(x, y, 2, 2, shadeCol(col, rD, blackout, 0, 0));
             wx += stX * 2; wy += stY * 2;
