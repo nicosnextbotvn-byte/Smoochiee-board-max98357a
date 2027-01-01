@@ -126,6 +126,18 @@ static void buildDualFloorMap() {
     }
     for (int r = 2; r < 6; r++) for (int c = 2; c < 6; c++) worldMap[2][r][c] = 0;
     worldMap[2][MAP_SIZE - 4][MAP_SIZE - 4] = 28; worldMap[0][3][MAP_SIZE - 4] = 28;
+        // Them 2 phong Safe Zone moi o Tang 1 (goc duoi trai & giua phai)
+    for (int r = 56; r < 61; r++) for (int c = 2; c < 7; c++) worldMap[0][r][c] = (r == 56 || c == 6) ? 1 : 4;
+    worldMap[0][56][4] = 6;
+    for (int r = 28; r < 33; r++) for (int c = 56; c < 61; c++) worldMap[0][r][c] = (r == 28 || r == 32 || c == 56) ? 1 : 4;
+    worldMap[0][30][56] = 6;
+
+    // Them 2 phong Safe Zone moi o Tang 2 (canh hanh lang giua)
+    for (int r = 14; r < 19; r++) for (int c = 15; c < 20; c++) worldMap[1][r][c] = (r == 14 || r == 18 || c == 15) ? 1 : 4;
+    worldMap[1][16][20] = 6;
+    for (int r = 46; r < 51; r++) for (int c = 44; c < 49; c++) worldMap[1][r][c] = (r == 46 || r == 50 || c == 48) ? 1 : 4;
+    worldMap[1][48][43] = 6;
+
 }
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
