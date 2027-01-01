@@ -257,22 +257,39 @@ static void render3D() {
     int pOff = (int)((jumpZ + (playerZ - currentFloor) * 0.6f) * 28.0f) + shakeY;
     int hor = constrain(vH / 2 + pOff, 0, vH);
 
-    if (blackout) {
-        spr.fillRect(0, 0, tftWidth, hor, 0x0841); spr.fillRect(0, hor, tftWidth, vH - hor, 0x0841);
-        if (flashlightOn) { spr.fillCircle(tftWidth / 2, vH / 2, vH / 2 - 4, 0x18E3); spr.fillCircle(tftWidth / 2, vH / 2, vH / 3, 0x2945); }
-    } else if (currentFloor == 0) {
-        spr.fillRect(0, 0, tftWidth, hor, 0x2945); spr.fillRect(0, hor, tftWidth, vH - hor, 0x1082);
-        if (hor > 18) { spr.fillRect(tftWidth / 2 - 46, hor / 4, 92, 3, NB_WHITE); spr.fillRect(tftWidth / 2 - 28, (hor * 2) / 3, 56, 2, 0xCE79); }
-    } else if (currentFloor == 1) {
-        spr.fillRect(0, 0, tftWidth, hor, 0x31A6);
-        if (hor > 16) spr.fillRect(tftWidth / 2 - 20, hor / 3, 40, 2, NB_CREAM);
-        for (int y = hor; y < vH; y += 3) {
-            uint16_t tileCol = ((((y - hor) / 6) + (int)(posX + posY)) & 1) ? 0x7BEF : 0x5AEB;
-            spr.fillRect(0, y, tftWidth, min(3, vH - y), tileCol);
+    float rDX0 = dirX - planeX, rDY0 = dirY - planeY, rDX1 = dirX + planeX, rDY1 = dirY + planeY;
+    for (int y = 0; y < hor; y += 2) {
+        int p = hor - y; if (p <= 0) p = 1;
+        float rD = (0.5f * vH) / p, stX = rD * (rDX1 - rDX0) / tftWidth, stY = rD * (rDY1 - rDY0) / tftWidth;
+        float wx = posX + rD * rDX0, wy = posY + rD * rDY0;
+        for (int x = 0; x < tftWidth; x += 2) {
+            int cx = (int)wx, cy = (int)wy; float fx = wx - cx, fy = wy - cy;
+            bool lamp = !blackout && (cx % 4 == 2) && (cy % 4 == 2) && (fx > 0.2f && fx < 0.8f) && (fy > 0.4f && fy < 0.6f);
+            uint16_t col = lamp ? ((currentFloor == 1) ? NB_CREAM : NB_WHITE) : ((currentFloor == 2) ? 0x9C60 : ((currentFloor == 0) ? (blackout ? 0x0841 : 0x18E3) : (blackout ? 0x1082 : ((cx % 8 == 0) ? 0x9CD3 : 0xCE59))));
+            spr.fillRect(x, y, 2, 2, shadeCol(col, rD, blackout, 0, 0));
+            wx += stX * 2; wy += stY * 2;
         }
-    } else {
-        spr.fillRect(0, 0, tftWidth, hor, 0x9C60); spr.fillRect(0, hor, tftWidth, vH - hor, 0x7360);
-        if (hor > 14) for (int lx = 16; lx < tftWidth - 16; lx += 44) { spr.fillRect(lx, hor / 4, 24, 3, NB_WHITE); spr.fillRect(lx + 4, (hor * 2) / 3, 16, 2, NB_CREAM); }
+    }
+    for (int y = max(0, hor); y < vH; y += 2) {
+        int p = y - hor; if (p <= 0) p = 1;
+        float rD = (0.5f * vH) / p, stX = rD * (rDX1 - rDX0) / tftWidth, stY = rD * (rDY1 - rDY0) / tftWidth;
+        float wx = posX + rD * rDX0, wy = posY + rD * rDY0;
+        for (int x = 0; x < tftWidth; x += 2) {
+            int cx = (int)wx, cy = (int)wy; float fx = wx - cx, fy = wy - cy; uint16_t col;
+            if (currentFloor == 2) col = 0x7360;
+            else if (currentFloor == 0) {
+                float pd = sinf(wx * 1.15f + cosf(wy * 1.35f)) + cosf(wx * 0.65f - wy * 0.85f);
+                col = (pd > 1.15f) ? 0x1926 : 0x4A69; // Vung nuoc ngau nhien tren san be tong tang 1
+            } else {
+                uint8_t h = (uint8_t)((cx * 73 + cy * 151) ^ (cx * 19));
+                bool trash = ((h & 31) == 7) && (fx > 0.25f && fx < 0.75f) && (fy > 0.25f && fy < 0.75f);
+                if (trash) col = ((int)(fx * 10 + fy * 10) % 2) ? 0x62CA : NB_CREAM; // Bai rac/giay vun tang 2
+                else if (fx < 0.05f || fy < 0.05f) col = 0x6B4D; // Mach gach vuong
+                else col = (h % 3 == 0) ? 0xAD55 : ((h % 3 == 1) ? 0x9492 : 0xBDF7); // Gach vuong lech mau nn_mall
+            }
+            spr.fillRect(x, y, 2, 2, shadeCol(col, rD, blackout, 0, 0));
+            wx += stX * 2; wy += stY * 2;
+        }
     }
 
     lookObj = 0; lookMX = -1; lookMY = -1;
