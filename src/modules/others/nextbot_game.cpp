@@ -126,19 +126,19 @@ static void buildDualFloorMap() {
     }
     for (int r = 2; r < 6; r++) for (int c = 2; c < 6; c++) worldMap[2][r][c] = 0;
     worldMap[2][MAP_SIZE - 4][MAP_SIZE - 4] = 28; worldMap[0][3][MAP_SIZE - 4] = 28;
-        // Them 2 phong Safe Zone moi o Tang 1 (goc duoi trai & giua phai)
-    for (int r = 56; r < 61; r++) for (int c = 2; c < 7; c++) worldMap[0][r][c] = (r == 56 || c == 6) ? 1 : 4;
-    worldMap[0][56][4] = 6;
-    for (int r = 28; r < 33; r++) for (int c = 56; c < 61; c++) worldMap[0][r][c] = (r == 28 || r == 32 || c == 56) ? 1 : 4;
-    worldMap[0][30][56] = 6;
+    // Bien tat ca cac phong co cua tren Tang 1 & Tang 2 thanh Safe Zone (cell = 4)
+    for (int fl = 0; fl < 2; fl++) {
+        for (int r = 2; r < MAP_SIZE - 2; r++) for (int c = 2; c < MAP_SIZE - 2; c++) {
+            if (worldMap[fl][r][c] == 6 || worldMap[fl][r][c] == 7) {
+                for (int dr = -4; dr <= 4; dr++) for (int dc = -4; dc <= 4; dc++) {
+                    int nr = r + dr, nc = c + dc;
+                    if (nr > 0 && nr < MAP_SIZE - 1 && nc > 0 && nc < MAP_SIZE - 1 && worldMap[fl][nr][nc] == 0)
+                        worldMap[fl][nr][nc] = 4;
+                }
+            }
+        }
+    }
 
-    // Them 2 phong Safe Zone moi o Tang 2 (canh hanh lang giua)
-    for (int r = 14; r < 19; r++) for (int c = 15; c < 20; c++) worldMap[1][r][c] = (r == 14 || r == 18 || c == 15) ? 1 : 4;
-    worldMap[1][16][20] = 6;
-    for (int r = 46; r < 51; r++) for (int c = 44; c < 49; c++) worldMap[1][r][c] = (r == 46 || r == 50 || c == 48) ? 1 : 4;
-    worldMap[1][48][43] = 6;
-
-}
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
     if (!blackout) {
@@ -507,6 +507,9 @@ void nextbot_loop() {
         int pr = (int)posX, pc = (int)posY;
         if (currentFloor != 2 && pr >= 52 && pr <= 57 && pc >= 30 && pc <= 33) { playerZ = constrain((posX - 52.0f) / 5.0f, 0.0f, 1.0f); currentFloor = (playerZ >= 0.5f) ? 1 : 0; }
         else { playerZ = (float)currentFloor; }
+                uint8_t curCell = worldMap[currentFloor][(int)posX][(int)posY];
+        inSafeZone = (curCell == 4 || curCell == 7);
+        
         static float allyAng[MAX_PLAYERS] = {0.0f, 3.14f, 1.57f}, allyJVel[MAX_PLAYERS] = {0};
         for (int p = 0; p < MAX_PLAYERS; p++) {
             if (!allies[p].alive) {
