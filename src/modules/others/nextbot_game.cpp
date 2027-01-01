@@ -521,4 +521,72 @@ void nextbot_loop() {
                     if (bDir != -1) { allies[p].x += dir8X[bDir] * 0.095f; allies[p].y += dir8Y[bDir] * 0.095f; }
                 }
             }
+            else if (minBotD <= 9.0f) {
+                allies[p].fixTimer = 0; allies[p].jumpZ = fabsf(sinf((now + p * 250) * 0.016f)) * 0.55f;
+                float safeX = 2.5f, safeY = (fl == 0) ? 2.5f : (MAP_SIZE - 3.5f);
+                int bDir = -1; float bestSc = -9999.0f;
+                for (int k = 0; k < 8; k++) {
+                    float nx = allies[p].x + dir8X[k] * 0.115f, ny = allies[p].y + dir8Y[k] * 0.115f; uint8_t c = worldMap[fl][(int)nx][(int)ny];
+                    if (c == 6) worldMap[fl][(int)nx][(int)ny] = 7;
+                    if (c == 0 || c == 4 || c == 6 || c == 7 || c == 12) {
+                        float dSafe = sqrtf((nx - safeX) * (nx - safeX) + (ny - safeY) * (ny - safeY)), minB = 99.0f;
+                        for (int b = 0; b < MAX_BOTS; b++) if (bots[b].floor == fl) { float bd = sqrtf((nx - bots[b].x) * (nx - bots[b].x) + (ny - bots[b].y) * (ny - bots[b].y)); if (bd < minB) minB = bd; }
+                        float sc = minB * 1.4f - dSafe * 0.8f; if (sc > bestSc) { bestSc = sc; bDir = k; }
+                    }
+                }
+                if (bDir != -1) { allies[p].x += dir8X[bDir] * 0.115f; allies[p].y += dir8Y[bDir] * 0.115f; }
+            } else {
+                allies[p].fixTimer = 0; allies[p].jumpZ = 0.0f;
+                int d = allies[p].dir; float nx = allies[p].x + dir8X[d] * 0.065f, ny = allies[p].y + dir8Y[d] * 0.065f; uint8_t c = worldMap[fl][(int)nx][(int)ny];
+                if (c == 6) worldMap[fl][(int)nx][(int)ny] = 7;
+                if ((c == 0 || c == 4 || c == 7 || c == 12) && (fastRand() % 45 != 0)) { allies[p].x = nx; allies[p].y = ny; }
+                else for (int tries = 0; tries < 8; tries++) { int nd = fastRand() & 7; uint8_t tc = worldMap[fl][(int)(allies[p].x + dir8X[nd] * 0.5f)][(int)(allies[p].y + dir8Y[nd] * 0.5f)]; if (tc == 0 || tc == 7 || tc == 12) { allies[p].dir = nd; break; } }
+            }
+            for (int b = 0; b < MAX_BOTS; b++) if (bots[b].floor == fl && worldMap[fl][(int)allies[p].x][(int)allies[p].y] != 4) {
+                if (sqrtf((allies[p].x - bots[b].x) * (allies[p].x - bots[b].x) + (allies[p].y - bots[b].y) * (allies[p].y - bots[b].y)) < 0.5f) { allies[p].alive = false; allies[p].respawnTime = now + 8000; nbSfx("alert", 480, 40); break; }
+            }
+        }
+        float nearD = 99.0f;
+        for (int i = 0; i < MAX_BOTS; i++) {
+            if (bots[i].floor != currentFloor && (surviveSec % 6 == 0)) bots[i].floor = currentFloor;
+            if (bots[i].floor != currentFloor) continue;
+            float targetX = posX, targetY = posY; bool targetSafe = inSafeZone;
+            float dPlayer = sqrtf((posX - bots[i].x) * (posX - bots[i].x) + (posY - bots[i].y) * (posY - bots[i].y));
+            if (dPlayer < nearD) nearD = dPlayer;
+            float bestTargetDist = inSafeZone ? 9999.0f : dPlayer;
+            for (int p = 0; p < MAX_PLAYERS; p++) if (allies[p].alive && allies[p].floor == currentFloor && worldMap[currentFloor][(int)allies[p].x][(int)allies[p].y] != 4) {
+                float dAlly = sqrtf((allies[p].x - bots[i].x) * (allies[p].x - bots[i].x) + (allies[p].y - bots[i].y) * (allies[p].y - bots[i].y));
+                if (dAlly < bestTargetDist) { bestTargetDist = dAlly; targetX = allies[p].x; targetY = allies[p].y; targetSafe = false; }
+            }
+            float bSpd = bots[i].speed + min(0.045f, surviveSec * 0.0005f);
+            if (dPlayer > 0.05f) {
+                int bestDir = -1; float bestScore = targetSafe ? -9999.0f : 9999.0f;
+                for (int k = 0; k < 8; k++) {
+                    float nx = bots[i].x + dir8X[k] * bSpd, ny = bots[i].y + dir8Y[k] * bSpd; uint8_t bc = worldMap[currentFloor][(int)nx][(int)ny];
+                    if (bc == 0 || bc == 12 || (currentFloor == 0 && bc == 2 && !targetSafe)) {
+                        float nd = sqrtf((targetX - nx) * (targetX - nx) + (targetY - ny) * (targetY - ny));
+                        if ((!targetSafe && nd < bestScore) || (targetSafe && nd > bestScore)) { bestScore = nd; bestDir = k; }
+                    }
+                }
+                if (bestDir != -1) {
+                    float nx = bots[i].x + dir8X[bestDir] * bSpd, ny = bots[i].y + dir8Y[bestDir] * bSpd; int cx = (int)nx, cy = (int)ny;
+                    if (currentFloor == 0 && worldMap[0][cx][cy] == 2) {
+                        int tx = cx + ((dir8X[bestDir] > 0.3f) ? 1 : ((dir8X[bestDir] < -0.3f) ? -1 : 0)), ty = cy + ((dir8Y[bestDir] > 0.3f) ? 1 : ((dir8Y[bestDir] < -0.3f) ? -1 : 0));
+                        if (tx > 1 && tx < MAP_SIZE - 2 && ty > 1 && ty < MAP_SIZE - 2 && worldMap[0][tx][ty] == 0) { worldMap[0][tx][ty] = 2; worldMap[0][cx][cy] = 0; nbSfx("alert", 140, 60); } else continue;
+                    }
+                    bots[i].x = nx; bots[i].y = ny;
+                }
+            }
+            if (dPlayer < 0.48f && !inSafeZone) {
+                killerType = bots[i].type; nbSfx("jumpscare", 150, 450);
+                if (jumpscareEnabled) { nbState = NB_JUMPSCARE; jumpscareStart = now; }
+                else { nbState = NB_OVER; spr.fillSprite(NB_DARKRED); spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); spr.print("BAN DA BI BAT!"); spr.setTextColor(NB_YELLOW, NB_DARKRED); spr.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); spr.printf("SONG SOT: %d GIAY", surviveSec); spr.setTextColor(NB_CYAN, NB_DARKRED); spr.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); spr.print("OK: Choi lai | DUOI: Menu"); tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); }
+                break;
+            }
+        }
+        if (nbState == NB_PLAY && nearD < 4.8f && !inSafeZone && (now - lastBeep > (unsigned long)(nearD * 150))) { lastBeep = now; nbSfx("alert", 320, 20); }
+        if (nbState == NB_PLAY) render3D();
+        delay(1);
+    }
+}
 
