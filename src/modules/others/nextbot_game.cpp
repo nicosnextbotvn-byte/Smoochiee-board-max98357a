@@ -304,7 +304,7 @@ static void render3D() {
         float dDX = (rDX == 0) ? 1e30f : fabsf(1.0f / rDX), dDY = (rDY == 0) ? 1e30f : fabsf(1.0f / rDY);
         float sDX = (rDX < 0) ? (posX - mX) * dDX : (mX + 1.0f - posX) * dDX, sDY = (rDY < 0) ? (posY - mY) * dDY : (mY + 1.0f - posY) * dDY;
         int steps = 0, rampHit = 0; float rampDist = 0, rampFrac = 0;
-        while (!hit && steps < 48) {
+        while (!hit && steps < 12) {
             if (sDX < sDY) { sDX += dDX; mX += stX; side = 0; } else { sDY += dDY; mY += stY; side = 1; }
             if (mX < 0 || mX >= MAP_SIZE || mY < 0 || mY >= MAP_SIZE) { hit = 1; break; }
             uint8_t cell = worldMap[currentFloor][mX][mY];
@@ -361,12 +361,12 @@ static void render3D() {
     for (int i = 0; i < MAX_BOTS; i++) {
         int id = ord[i]; if (bots[id].floor != currentFloor) continue;
         float sx = bots[id].x - posX, sy = bots[id].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY), tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
-        if (ty > 0.15f && ty < 22.0f) { int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)); drawBot(bots[id].type, scX - sH / 2, vH / 2 - sH / 2 + pOff, sH, sH, ty, (float)scX); }
+        if (ty > 0.15f && ty < 8.5f) { int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)); drawBot(bots[id].type, scX - sH / 2, vH / 2 - sH / 2 + pOff, sH, sH, ty, (float)scX); }
     }
     for (int i = 0; i < MAX_PLAYERS; i++) {
         if (!allies[i].alive || allies[i].floor != currentFloor) continue;
         float sx = allies[i].x - posX, sy = allies[i].y - posY, inv = 1.0f / (planeX * dirY - dirX * planeY), tx = inv * (dirY * sx - dirX * sy), ty = inv * (-planeY * sx + planeX * sy);
-        if (ty > 0.2f && ty < 22.0f) { int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)); drawAlly(i, scX, sH, ty, pOff, vH); }
+        if (ty > 0.2f && ty < 8.5f) { int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)); drawAlly(i, scX, sH, ty, pOff, vH); }
     }
     drawChaseStatic(minD, vH);
     int cx = tftWidth / 2, cy = vH / 2; spr.drawFastHLine(cx - 4, cy, 9, flashlightOn ? NB_WHITE : NB_GRAY); spr.drawFastVLine(cx, cy - 4, 9, flashlightOn ? NB_WHITE : NB_GRAY);
