@@ -37,7 +37,6 @@ static bool sprReady = false, inSafeZone = false, flashlightOn = false, blackout
 static NbState nbState = NB_START;
 static int currentFloor = 0, fixedBoxes = 0, menuIdx = 0, setIdx = 0, killerType = 0;
 static unsigned long jumpscareStart = 0, lastBlackoutRoll = 0;
-static unsigned long jumpscareStart = 0, lastBlackoutRoll = 0;
 static float posX = 2.5f, posY = 2.5f, dirX = 1.0f, dirY = 0.0f, planeX = 0.0f, planeY = 0.66f, jumpZ = 0.0f, jumpVel = 0.0f, playerZ = 0.0f;
 static int bhopCombo = 0, surviveSec = 0, escHoldProg = 0, repairProg = 0, lookObj = 0, lookMX = -1, lookMY = -1;
 static unsigned long landTime = 0, startTime = 0, nextBlackoutTime = 0;
