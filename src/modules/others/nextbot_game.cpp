@@ -584,8 +584,8 @@ void nextbot_loop() {
                 float dAlly = sqrtf((allies[p].x - bots[i].x) * (allies[p].x - bots[i].x) + (allies[p].y - bots[i].y) * (allies[p].y - bots[i].y));
                 if (dAlly < bestTargetDist) { bestTargetDist = dAlly; targetX = allies[p].x; targetY = allies[p].y; targetSafe = false; }
             }
-            if (targetSafe) { targetX = MAP_SIZE / 2.0f + ((i % 2) ? 14.0f : -14.0f); targetY = MAP_SIZE / 2.0f + ((i < 2) ? 14.0f : -14.0f); }
-            
+        if (targetSafe && bestTargetDist < 900.0f && worldMap[currentFloor][(int)targetX][(int)targetY] != 4 && worldMap[currentFloor][(int)targetX][(int)targetY] != 7) targetSafe = false;
+        if (targetSafe) { targetX = MAP_SIZE / 2.0f + ((i % 2) ? 14.0f : -14.0f); targetY = MAP_SIZE / 2.0f + ((i < 2) ? 14.0f : -14.0f); }
             float bSpd = bots[i].speed + min(0.045f, surviveSec * 0.0005f);
             if (dPlayer > 0.05f) {
                 int bestDir = -1; float bestScore = targetSafe ? -9999.0f : 9999.0f;
