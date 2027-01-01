@@ -124,21 +124,33 @@ static void buildDualFloorMap() {
         else if ((r % 6 == 0 && c % 4 != 0) || (c % 6 == 0 && r % 4 != 0)) worldMap[2][r][c] = 26;
         else if (r % 8 == 3 && c % 8 == 3) worldMap[2][r][c] = 27;
     }
-    for (int r = 2; r < 6; r++) for (int c = 2; c < 6; c++) worldMap[2][r][c] = 0;
-    worldMap[2][MAP_SIZE - 4][MAP_SIZE - 4] = 28; worldMap[0][3][MAP_SIZE - 4] = 28;
-    // Bien tat ca cac phong co cua tren Tang 1 & Tang 2 thanh Safe Zone (cell = 4)
+    // Chi phu Safe Zone (4) o ben trong cac phong kin, khong tran ra hanh lang
     for (int fl = 0; fl < 2; fl++) {
         for (int r = 2; r < MAP_SIZE - 2; r++) for (int c = 2; c < MAP_SIZE - 2; c++) {
             if (worldMap[fl][r][c] == 6 || worldMap[fl][r][c] == 7) {
-                for (int dr = -4; dr <= 4; dr++) for (int dc = -4; dc <= 4; dc++) {
-                    int nr = r + dr, nc = c + dc;
-                    if (nr > 0 && nr < MAP_SIZE - 1 && nc > 0 && nc < MAP_SIZE - 1 && worldMap[fl][nr][nc] == 0)
-                        worldMap[fl][nr][nc] = 4;
+                int inR = r, inC = c;
+                if (worldMap[fl][r - 1][c] == 0 && worldMap[fl][r + 1][c] == 0) {
+                    int wN = 0, wS = 0;
+                    for (int k = 1; k <= 6; k++) { if (r - k >= 0 && worldMap[fl][r - k][c] > 0) wN++; if (r + k < MAP_SIZE && worldMap[fl][r + k][c] > 0) wS++; }
+                    inR = (wN > wS) ? (r - 1) : (r + 1);
+                } else if (worldMap[fl][r][c - 1] == 0 && worldMap[fl][r][c + 1] == 0) {
+                    int wW = 0, wE = 0;
+                    for (int k = 1; k <= 6; k++) { if (c - k >= 0 && worldMap[fl][r][c - k] > 0) wW++; if (c + k < MAP_SIZE && worldMap[fl][r][c + k] > 0) wE++; }
+                    inC = (wW > wE) ? (c - 1) : (c + 1);
+                }
+                for (int dr = -3; dr <= 3; dr++) for (int dc = -3; dc <= 3; dc++) {
+                    int nr = inR + dr, nc = inC + dc;
+                    if (nr > 0 && nr < MAP_SIZE - 1 && nc > 0 && nc < MAP_SIZE - 1 && worldMap[fl][nr][nc] == 0) {
+                        bool blocked = false;
+                        for (int sr = min(inR, nr); sr <= max(inR, nr); sr++) if (worldMap[fl][sr][inC] != 0 && worldMap[fl][sr][inC] != 4) blocked = true;
+                        for (int sc = min(inC, nc); sc <= max(inC, nc); sc++) if (worldMap[fl][nr][sc] != 0 && worldMap[fl][nr][sc] != 4) blocked = true;
+                        if (!blocked) worldMap[fl][nr][nc] = 4;
+                    }
                 }
             }
         }
     }
-}
+
 static uint16_t shadeCol(uint16_t col, float d, bool dark, float normX, float normY) {
     float f = 0.0f;
     if (!blackout) {
