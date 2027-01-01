@@ -276,7 +276,9 @@ static void render3D() {
         if (!hit && !rampHit) continue;
         if (hit) {
             float wX = (side == 0) ? (posY + dist * rDY) : (posX + dist * rDX); wX -= floorf(wX);
-            int tx = (int)(wX * 16.0f), lH = (int)(vH / dist), dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
+            int tx = (int)(wX * 16.0f);
+int lH = (int)((vH * 1.35f) / dist), dS = max(0, -lH / 2 + vH / 2 + pOff), dE = min(vH - 1, lH / 2 + vH / 2 + pOff), len = dE - dS;
+        
             if (len > 0) {
                 uint16_t bc = NB_GRAY;
                 if (hit == 1 || hit == 16) bc = (currentFloor == 0) ? ((tx == 0 || tx == 8) ? 0x39E7 : 0x5AEB) : ((tx == 0 || tx == 8) ? 0xAD55 : NB_CREAM);
