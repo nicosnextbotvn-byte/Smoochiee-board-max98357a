@@ -14,6 +14,7 @@ struct ChatPkt {
 
 struct BubbleItem {
     bool isMe;
+    bool isLegacy; // true = Connect cũ (Xám), false = Messenger mới (Xanh nước biển)
     String text;
 };
 
@@ -24,21 +25,41 @@ static bool dirtyChat = true;
 static uint8_t targetMac[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 void onChatDataRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-    if (len != sizeof(ChatPkt)) return;
-    ChatPkt pkt;
-    memcpy(&pkt, data, sizeof(ChatPkt));
-    if (pkt.kind == KIND_TYPING) {
-        peerIsTyping = true;
-        lastTypeTick = millis();
-    } else if (pkt.kind == KIND_TEXT) {
-        peerIsTyping = false;
-        pkt.body[sizeof(pkt.body) - 1] = '\0';
-        if (msgList.size() >= 20) msgList.erase(msgList.begin());
-        msgList.push_back({false, String(pkt.body)});
+    if (!info || !data) return;
+    if (len == sizeof(ChatPkt)) {
+        ChatPkt pkt;
+        memcpy(&pkt, data, sizeof(ChatPkt));
+        if (pkt.kind == KIND_TYPING) {
+            peerIsTyping = true;
+            lastTypeTick = millis();
+        } else if (pkt.kind == KIND_TEXT) {
+            peerIsTyping = false;
+            pkt.body[sizeof(pkt.body) - 1] = '\0';
+            if (msgList.size() >= 20) msgList.erase(msgList.begin());
+            msgList.push_back({false, false, String(pkt.body)}); // Bản mới -> Xanh nước biển
+        }
+        dirtyChat = true;
+    } else if (len == sizeof(EspConnection::Message)) {
+        EspConnection::Message msg;
+        memcpy(&msg, data, sizeof(msg));
+        if (msg.ping) {
+            EspConnection::Message pong;
+            pong.pong = true;
+            esp_now_peer_info_t p = {};
+            memcpy(p.peer_addr, info->src_addr, 6);
+            if (!esp_now_is_peer_exist(info->src_addr)) esp_now_add_peer(&p);
+            esp_now_send(info->src_addr, (uint8_t *)&pong, sizeof(pong));
+            return;
+        }
+        if (!msg.pong && !msg.isFile && msg.dataSize > 0) {
+            size_t sz = std::min<size_t>(msg.dataSize, ESP_DATA_SIZE - 1);
+            msg.data[sz] = '\0';
+            if (msgList.size() >= 20) msgList.erase(msgList.begin());
+            msgList.push_back({false, true, String((char *)msg.data)}); // Bản cũ -> Xám
+            dirtyChat = true;
+        }
     }
-    dirtyChat = true;
 }
-
 
 const char miniKb[8][4] = {
     {'A', 'B', 'C', 'D'}, {'E', 'F', 'G', 'H'},
@@ -68,9 +89,9 @@ void drawChatLeft(int splitX, int inputY, const String &draft) {
         int bW = min((int)msgList[i].text.length() * 6 + 12, splitX - 16);
         curY -= 18;
         int bX = msgList[i].isMe ? (splitX - bW - 6) : 4;
-        uint16_t col = msgList[i].isMe ? 0x04FF : 0x2945;
+        uint16_t col = msgList[i].isMe ? 0x02B5 : (msgList[i].isLegacy ? 0x4A49 : 0x05BF);
         tft.fillRoundRect(bX, curY, bW, 16, 6, col);
-        tft.setTextColor(TFT_WHITE);
+        tft.setTextColor(msgList[i].isMe || msgList[i].isLegacy ? TFT_WHITE : TFT_BLACK);
         tft.drawString(msgList[i].text, bX + 6, curY + 5);
         curY -= 4;
     }
@@ -126,13 +147,25 @@ void messenger_setup() {
             if (k == '<') { if (draft.length() > 0) draft.remove(draft.length() - 1); }
             else if (k == '>') {
                 if (draft.length() > 0) {
+                    // 1. Gửi chuẩn Messenger mới
                     ChatPkt pkt = {KIND_TEXT, ""};
                     draft.toCharArray(pkt.body, sizeof(pkt.body));
                     esp_now_send(targetMac, (uint8_t *)&pkt, sizeof(pkt));
-                    msgList.push_back({true, draft});
+
+                    // 2. Gửi kèm chuẩn Connect cũ cho máy Uchiha
+                    EspConnection::Message oldMsg;
+                    size_t cLen = std::min<size_t>(draft.length(), ESP_DATA_SIZE - 1);
+                    oldMsg.dataSize = oldMsg.totalBytes = oldMsg.bytesSent = cLen;
+                    oldMsg.done = true;
+                    memcpy(oldMsg.data, draft.c_str(), cLen);
+                    oldMsg.data[cLen] = '\0';
+                    esp_now_send(targetMac, (uint8_t *)&oldMsg, sizeof(oldMsg));
+
+                    if (msgList.size() >= 20) msgList.erase(msgList.begin());
+                    msgList.push_back({true, false, draft});
                     draft = "";
                 }
-            } else {
+            }
                 draft += k;
                 if (millis() - lastSentType > 1500) {
                     ChatPkt t = {KIND_TYPING, ""};
