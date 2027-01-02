@@ -187,3 +187,9 @@ void messenger_setup() {
     esp_now_deinit();
 }
 
+// Fallback chống lỗi thiếu thư viện LED khi Linker chạy
+__attribute__((weak)) void beginLed() {}
+__attribute__((weak)) void blinkLed() {}
+__attribute__((weak)) void ledSetup() {}
+__attribute__((weak)) void setLedBrightness(uint8_t b) {}
+__attribute__((weak)) void applyLedColor() {}
