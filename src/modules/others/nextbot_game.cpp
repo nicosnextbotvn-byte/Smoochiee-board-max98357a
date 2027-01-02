@@ -33,8 +33,8 @@ struct Nextbot { float x, y; int type; float speed; int floor; };
 struct BotPlayer { float x, y; int floor; uint16_t shirtCol; unsigned long respawnTime; bool alive; int dir; float jumpZ; int fixTimer; };
 static BotPlayer allies[MAX_PLAYERS];
 enum NbState { NB_START, NB_SETTINGS, NB_PLAY, NB_JUMPSCARE, NB_OVER };
-static TFT_eSPI nbHost = TFT_eSPI();
-static TFT_eSprite spr = TFT_eSprite(&nbHost);
+static tft_sprite spr = tft_sprite(&tft);
+
 static bool sprReady = false, inSafeZone = false, flashlightOn = false, blackout = false, jumpscareEnabled = true;
 static NbState nbState = NB_START;
 static int currentFloor = 0, fixedBoxes = 0, menuIdx = 0, setIdx = 0, killerType = 0;
@@ -402,7 +402,7 @@ static void render3D() {
     else if (bhopCombo > 0) { spr.setTextColor(NB_YELLOW, NB_BLACK); spr.printf("BHOP x%d", bhopCombo); }
     else { spr.setTextColor(flashlightOn ? NB_CYAN : NB_GRAY, NB_BLACK); spr.print(flashlightOn ? "DEN:BAT" : "DEN:TAT"); }
     if (escHoldProg > 0) { int bw = tftWidth - 40; spr.fillRect(18, 20, bw + 4, 16, NB_BLACK); spr.drawRect(18, 20, bw + 4, 16, NB_RED); spr.fillRect(20, 22, (bw * escHoldProg) / 100, 12, NB_RED); }
-    tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
+    spr.pushSprite(0, 0);
 }
 static void drawNbMenu() {
     bool oldBo = blackout; blackout = false; render3D(); blackout = oldBo;
@@ -429,7 +429,7 @@ static void drawNbMenu() {
             spr.setCursor(10, y); spr.print(opts[i]);
         }
     }
-    tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
+    spr.pushSprite(0, 0);
 }
 static bool allyCanWalk(int fl, float x, float y) {
     float r = 0.22f;
@@ -498,13 +498,13 @@ void nextbot_loop() {
                 int jx = tftWidth / 2 - 48 + ((int)(fastRand() % 17) - 8), jy = (tftHeight - 96) / 2 + ((int)(fastRand() % 17) - 8);
                 bool oldBo = blackout; blackout = false; drawBot(killerType, jx, jy, 96, 96, 0.05f, tftWidth / 2.0f); blackout = oldBo;
                 for (int s = 0; s < 40; s++) spr.drawFastHLine(fastRand() % (tftWidth - 10), fastRand() % tftHeight, 8, flash ? NB_WHITE : NB_RED);
-                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
+                spr.pushSprite(0, 0);
             } else {
                 nbState = NB_OVER; spr.fillSprite(NB_DARKRED);
                 spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); spr.print("BAN DA BI BAT!");
                 spr.setTextColor(NB_YELLOW, NB_DARKRED); spr.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); spr.printf("SONG SOT: %d GIAY", surviveSec);
                 spr.setTextColor(NB_CYAN, NB_DARKRED); spr.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); spr.print("OK: Choi lai | DUOI: Menu");
-                tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer());
+                spr.pushSprite(0, 0);
             }
             delay(1); continue;
         }
@@ -652,7 +652,7 @@ void nextbot_loop() {
             if (dPlayer < 0.48f && !inSafeZone) {
                 killerType = bots[i].type; nbSfx("jumpscare", 150, 450);
                 if (jumpscareEnabled) { nbState = NB_JUMPSCARE; jumpscareStart = now; }
-                else { nbState = NB_OVER; spr.fillSprite(NB_DARKRED); spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); spr.print("BAN DA BI BAT!"); spr.setTextColor(NB_YELLOW, NB_DARKRED); spr.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); spr.printf("SONG SOT: %d GIAY", surviveSec); spr.setTextColor(NB_CYAN, NB_DARKRED); spr.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); spr.print("OK: Choi lai | DUOI: Menu"); tft.pushImage(0, 0, tftWidth, tftHeight, (uint16_t*)spr.getPointer()); }
+                else { nbState = NB_OVER; spr.fillSprite(NB_DARKRED); spr.setTextColor(NB_WHITE, NB_DARKRED); spr.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); spr.print("BAN DA BI BAT!"); spr.setTextColor(NB_YELLOW, NB_DARKRED); spr.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); spr.printf("SONG SOT: %d GIAY", surviveSec); spr.setTextColor(NB_CYAN, NB_DARKRED); spr.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); spr.print("OK: Choi lai | DUOI: Menu"); spr.pushSprite(0, 0); }
                 break;
             }
         }
