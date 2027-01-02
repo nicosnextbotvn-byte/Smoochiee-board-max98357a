@@ -1,6 +1,7 @@
 #include "messenger_chat.h"
 #include "core/display.h"
 #include "core/mykeyboard.h"
+#include "core/connect/esp_connection.h"
 #include <esp_now.h>
 #include <WiFi.h>
 #include <vector>
@@ -14,7 +15,7 @@ struct ChatPkt {
 
 struct BubbleItem {
     bool isMe;
-    bool isLegacy; // true = Connect cũ (Xám), false = Messenger mới (Xanh nước biển)
+    bool isLegacy;
     String text;
 };
 
@@ -165,7 +166,7 @@ void messenger_setup() {
                     msgList.push_back({true, false, draft});
                     draft = "";
                 }
-            }
+            } else {
                 draft += k;
                 if (millis() - lastSentType > 1500) {
                     ChatPkt t = {KIND_TYPING, ""};
