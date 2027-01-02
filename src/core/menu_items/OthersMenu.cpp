@@ -13,6 +13,7 @@
 #include "modules/others/scp3008_game.h"
 #include "modules/others/nextbot_game.h"
 #include "modules/others/u2f.h"
+#include "modules/others/messenger_chat.h"
 // Removed: #include "modules/others/timer.h"
 
 void OthersMenu::optionsMenu() {
@@ -22,6 +23,7 @@ void OthersMenu::optionsMenu() {
         {"FNAF Game",    fnaf_setup                   },
         {"SCP-3008",     scp3008_setup                },
         {"Nextbots 3D",   nextbot_setup               },
+        {"Messenger",     messenger_setup             },
 #if defined(HAS_MICROPHONE)
         {"Microphone",   [this]() { micMenu(); }      }, //@deveclipse
 #endif
