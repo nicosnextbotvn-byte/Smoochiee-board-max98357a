@@ -715,22 +715,25 @@ void setLedEffectSpeedConfig() {
 }
 
 void setLedEffectDirectionConfig() {
-    options = {
-        {"Clockwise",
-         [=]() { bruceConfig.setLedEffectDirection(1); },
-         bruceConfig.ledEffectDirection == 1,
-         [](void *pointer, bool shouldRender) {
-             previewLedEffectDirection = 1;
-             return false;
-         }},
-        {"Anti-Clockwise",
-         [=]() { bruceConfig.setLedEffectDirection(-1); },
-         bruceConfig.ledEffectDirection == -1,
-         [](void *pointer, bool shouldRender) {
-             previewLedEffectDirection = -1;
-             return false;
-         }},
-    };
+    options.clear();
+    options.emplace_back(
+        "Clockwise",
+        [=]() { bruceConfig.setLedEffectDirection(1); },
+        bruceConfig.ledEffectDirection == 1,
+        [](void *pointer, bool shouldRender) {
+            previewLedEffectDirection = 1;
+            return false;
+        }
+    );
+    options.emplace_back(
+        "Anti-Clockwise",
+        [=]() { bruceConfig.setLedEffectDirection(-1); },
+        bruceConfig.ledEffectDirection == -1,
+        [](void *pointer, bool shouldRender) {
+            previewLedEffectDirection = -1;
+            return false;
+        }
+    );
 
     addOptionToMainMenu();
 
@@ -740,6 +743,7 @@ void setLedEffectDirectionConfig() {
         return;
     }
 }
+
 
 void ledSetup() {
     if (bruceConfig.ledEffect == LED_EFFECT_SOLID) { ledEffects(false); }
