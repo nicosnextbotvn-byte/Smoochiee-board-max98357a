@@ -1,4 +1,19 @@
-#include "led_control.h"
+#ifndef LED_TYPE
+#define LED_TYPE WS2812B
+#endif
+#ifndef RGB_LED
+#define RGB_LED -1
+#endif
+#ifndef LED_ORDER
+#define LED_ORDER GRB
+#endif
+#ifndef LED_COUNT
+#define LED_COUNT 1
+#endif
+#ifndef LED_COLOR_STEP
+#define LED_COLOR_STEP 15
+#endif
+
 
 #include "core/display.h"
 #include "core/utils.h"
