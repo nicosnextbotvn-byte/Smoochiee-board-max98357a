@@ -23,21 +23,23 @@ static unsigned long lastTypeTick = 0;
 static bool dirtyChat = true;
 static uint8_t targetMac[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
-void onChatDataRecv(const uint8_t *mac, const uint8_t *data, int len) {
+void onChatDataRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
     if (len != sizeof(ChatPkt)) return;
     ChatPkt pkt;
-    memcpy(&pkt, data, sizeof(pkt));
+    memcpy(&pkt, data, sizeof(ChatPkt));
     if (pkt.kind == KIND_TYPING) {
         peerIsTyping = true;
         lastTypeTick = millis();
-        dirtyChat = true;
     } else if (pkt.kind == KIND_TEXT) {
         peerIsTyping = false;
+        pkt.body[sizeof(pkt.body) - 1] = '\0';
+        if (msgList.size() >= 20) msgList.erase(msgList.begin());
         msgList.push_back({false, String(pkt.body)});
-        if (msgList.size() > 25) msgList.erase(msgList.begin());
-        dirtyChat = true;
     }
+    dirtyChat = true;
 }
+
+
 const char miniKb[8][4] = {
     {'A', 'B', 'C', 'D'}, {'E', 'F', 'G', 'H'},
     {'I', 'J', 'K', 'L'}, {'M', 'N', 'O', 'P'},
@@ -46,20 +48,19 @@ const char miniKb[8][4] = {
 };
 
 void drawChatLeft(int splitX, int inputY, const String &draft) {
-    TFT_eSprite spr = TFT_eSprite(&tft);
-    spr.createSprite(splitX, tftHeight);
-    spr.fillSprite(TFT_BLACK);
-    spr.drawFastVLine(splitX - 1, 0, tftHeight, TFT_DARKGREY);
+    tft.fillRect(0, 0, splitX, tftHeight, TFT_BLACK);
+    tft.drawFastVLine(splitX - 1, 0, tftHeight, TFT_DARKGREY);
+    tft.setTextSize(1);
 
     int curY = inputY - 6;
     if (peerIsTyping) {
         curY -= 20;
-        spr.fillRoundRect(4, curY, 44, 16, 6, 0x39E7);
+        tft.fillRoundRect(4, curY, 44, 16, 6, 0x39E7);
         int dots = (millis() / 400) % 4;
         String dStr = "";
         for (int i = 0; i < dots; i++) dStr += ".";
-        spr.setTextColor(TFT_WHITE);
-        spr.drawString(dStr, 12, curY + 4, 1);
+        tft.setTextColor(TFT_WHITE);
+        tft.drawString(dStr, 12, curY + 4);
         curY -= 4;
     }
 
@@ -68,22 +69,21 @@ void drawChatLeft(int splitX, int inputY, const String &draft) {
         curY -= 18;
         int bX = msgList[i].isMe ? (splitX - bW - 6) : 4;
         uint16_t col = msgList[i].isMe ? 0x04FF : 0x2945;
-        spr.fillRoundRect(bX, curY, bW, 18, 6, col);
-        spr.setTextColor(TFT_WHITE);
-        spr.drawString(msgList[i].text, bX + 6, curY + 5, 1);
+        tft.fillRoundRect(bX, curY, bW, 16, 6, col);
+        tft.setTextColor(TFT_WHITE);
+        tft.drawString(msgList[i].text, bX + 6, curY + 5);
         curY -= 4;
     }
 
-    spr.fillRect(0, inputY, splitX - 1, tftHeight - inputY, 0x18E3);
-    spr.drawRect(2, inputY + 2, splitX - 5, tftHeight - inputY - 4, TFT_CYAN);
-    spr.setTextColor(TFT_WHITE);
-    spr.drawString(draft + "|", 6, inputY + 7, 1);
-    spr.pushSprite(0, 0);
-    spr.deleteSprite();
+    tft.fillRect(0, inputY, splitX - 1, tftHeight - inputY, 0x18E3);
+    tft.drawRect(2, inputY + 2, splitX - 5, tftHeight - inputY - 4, TFT_CYAN);
+    tft.setTextColor(TFT_WHITE);
+    tft.drawString(draft + "|", 6, inputY + 7);
 }
-
+}
 void drawMiniKbRight(int splitX, int sR, int sC) {
     int cW = (tftWidth - splitX) / 4, cH = tftHeight / 8;
+    tft.setTextSize(1);
     for (int r = 0; r < 8; r++) {
         for (int c = 0; c < 4; c++) {
             int x = splitX + c * cW, y = r * cH;
@@ -91,10 +91,12 @@ void drawMiniKbRight(int splitX, int sR, int sC) {
             uint16_t bg = sel ? TFT_GREEN : (miniKb[r][c] == '>' ? 0x04FF : 0x2104);
             tft.fillRect(x + 1, y + 1, cW - 2, cH - 2, bg);
             tft.setTextColor(sel ? TFT_BLACK : TFT_WHITE);
-            tft.drawChar(miniKb[r][c], x + cW / 2 - 3, y + cH / 2 - 4, 1);
+            char chStr[2] = { miniKb[r][c], '\0' };
+            tft.drawString(chStr, x + cW / 2 - 3, y + cH / 2 - 4);
         }
     }
 }
+
 
 void messenger_setup() {
     WiFi.mode(WIFI_STA);
