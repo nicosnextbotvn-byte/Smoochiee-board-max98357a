@@ -5,7 +5,7 @@
 #include <SD.h>
 #include <globals.h>
 #include <math.h>
-bool __attribute__((weak)) playAudioFile(const String &filename, PlaybackMode mode) { return false; }
+bool __attribute__((weak)) playAudioFile(fs::FS *fs, const String &filename, PlaybackMode mode) { return false; }
 bool __attribute__((weak)) stopAudioPlayback() { return false; }
 
 
