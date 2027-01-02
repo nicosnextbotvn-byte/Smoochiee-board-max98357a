@@ -5,7 +5,9 @@
 #include <SD.h>
 #include <globals.h>
 #include <math.h>
-bool __attribute__((weak)) playAudioFile(const String &filename, PlaybackMode mode);
+bool __attribute__((weak)) playAudioFile(const String &filename, PlaybackMode mode) { return false; }
+bool __attribute__((weak)) stopAudioPlayback() { return false; }
+
 
 #define NB_BLACK 0x0000
 #define NB_WHITE 0xFFFF
