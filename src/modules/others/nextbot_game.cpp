@@ -204,7 +204,7 @@ static void drawChaseStatic(float dist, int vH) {
         uint32_t r = fastRand();
         int nx = r % (tftWidth - 4), ny = (r >> 9) % vH, len = 1 + ((r >> 18) & 0x03);
         uint8_t tone = (r >> 21) & 0x03;
-        spr.drawFastHLine(nx, ny, len, (tone == 0) ? NB_WHITE : (tone == 1) ? 0xAD55 : (tone == 2) ? NB_GRAY : NB_BLACK);
+        spr.fillRect(nx, ny, len, 1, (tone == 0) ? NB_WHITE : (tone == 1) ? 0xAD55 : (tone == 2) ? NB_GRAY : NB_BLACK);
     }
     if (dist < 4.2f) {
         int bars = (dist < 2.2f) ? 3 : 1;
@@ -212,8 +212,10 @@ static void drawChaseStatic(float dist, int vH) {
             uint32_t r = fastRand();
             int by = r % (vH - 2), bx = (r >> 8) % (tftWidth / 2), bw = 20 + ((r >> 16) % (tftWidth / 2));
             if (bx + bw > tftWidth) bw = tftWidth - bx;
-            spr.drawFastHLine(bx, by, bw, (r & 1) ? NB_WHITE : NB_DARKGRAY);
-            if (dist < 2.4f) spr.drawFastHLine(max(0, bx - 6), min(vH - 1, by + 1), bw, NB_RED);
+            spr.fillRect(bx, by, bw, 1, (r & 1) ? NB_WHITE : NB_DARKGRAY);
+            if (dist < 2.4f) spr.fillRect(max(0, bx - 6), min(vH - 1, by + 1), bw, 1, NB_RED);
+        }
+    }
         }
     }
     if (dist < 2.3f && ((millis() / 75) % 2 == 0)) { spr.drawRect(0, 0, tftWidth, vH, NB_RED); spr.drawRect(1, 1, tftWidth - 2, vH - 2, NB_DARKRED); }
@@ -357,8 +359,8 @@ static void render3D() {
                 if (hit == 3 && len > 6) { int bY = dS + (len * 2) / 3; spr.fillRect(x, bY, 2, dE - bY, shadeCol((tx % 4 < 2) ? NB_YELLOW : 0x18E3, dist, side == 1, camX, 0.0f)); }
                 if (hit == 16 && tx >= 4 && tx <= 11 && len > 10) spr.fillRect(x, dS + len / 4, 2, len / 2, shadeCol((tx == 4 || tx == 11) ? NB_BROWN : ((tx == 7 || tx == 8) ? NB_DARKRED : NB_OLDPOSTER), dist, side == 1, camX, 0.0f));
                 if ((hit == 2 || hit == 17 || hit == 19 || hit == 22 || hit == 23 || hit == 25) && len > 6) { int cr = (hit == 2 || hit == 22) ? 2 : 3; spr.fillRect(x, dS, 2, (len * (cr - 1)) / cr, blackout ? 0x0841 : (currentFloor == 0 ? 0x2945 : 0x31A6)); }
-                if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) { uint16_t gl = (hit == 8) ? NB_YELLOW : NB_WHITE; if (tx == 0 || tx == 15) spr.fillRect(x, dS, 2, len, gl); spr.drawFastHLine(x, dS, 2, gl); spr.drawFastHLine(x, dE, 2, gl); }
-            }
+                if (dist < 2.3f && (hit == 6 || (hit == 8 && blackout)) && mX == lookMX && mY == lookMY) { uint16_t gl = (hit == 8) ? NB_YELLOW : NB_WHITE; if (tx == 0 || tx == 15) spr.fillRect(x, dS, 2, len, gl); spr.fillRect(x, dS, 2, 1, gl); spr.fillRect(x, dE, 2, 1, gl); }
+}
         }
         if (rampHit && (!hit || rampDist < dist)) {
             int rLH = (int)(vH / rampDist), rB = min(vH - 1, rLH / 2 + vH / 2 + pOff), rT = max(0, rB - max(4, (int)(rLH * rampFrac)));
@@ -379,9 +381,7 @@ static void render3D() {
         if (ty > 0.2f && ty < 8.5f) { int scX = (int)((tftWidth / 2) * (1 + tx / ty)), sH = abs((int)(vH / ty)); drawAlly(i, scX, sH, ty, pOff, vH); }
     }
     drawChaseStatic(minD, vH);
-    int cx = tftWidth / 2, cy = vH / 2; spr.drawFastHLine(cx - 4, cy, 9, flashlightOn ? NB_WHITE : NB_GRAY); spr.drawFastVLine(cx, cy - 4, 9, flashlightOn ? NB_WHITE : NB_GRAY);
-    if (repairProg > 0) { int bw = 80, bx = cx - 40, by = cy - 16; spr.drawRect(bx - 2, by - 2, bw + 4, 14, NB_WHITE); spr.fillRect(bx, by, (bw * repairProg) / 100, 10, NB_YELLOW); }
-
+    int cx = tftWidth / 2, cy = vH / 2; spr.fillRect(cx - 4, cy, 9, 1, flashlightOn ? NB_WHITE : NB_GRAY); spr.fillRect(cx, cy - 4, 1, 9, flashlightOn ? NB_WHITE : NB_GRAY);   if (repairProg > 0) { int bw = 80, bx = cx - 40, by = cy - 16; spr.drawRect(bx - 2, by - 2, bw + 4, 14, NB_WHITE); spr.fillRect(bx, by, (bw * repairProg) / 100, 10, NB_YELLOW); }
     int mmX = tftWidth - 35, mmY = 3; spr.fillRect(mmX - 1, mmY - 1, 34, 34, NB_BLACK); spr.drawRect(mmX - 1, mmY - 1, 34, 34, NB_GRAY);
     for (int r = 0; r < MAP_SIZE; r += 2) for (int c = 0; c < MAP_SIZE; c += 2) {
         uint8_t cell = worldMap[currentFloor][r][c];
@@ -482,8 +482,8 @@ void nextbot_loop() {
                 bool flash = ((el / 55) % 2 == 0); spr.fillSprite(flash ? NB_RED : NB_BLACK);
                 int jx = tftWidth / 2 - 48 + ((int)(fastRand() % 17) - 8), jy = (tftHeight - 96) / 2 + ((int)(fastRand() % 17) - 8);
                 bool oldBo = blackout; blackout = false; drawBot(killerType, jx, jy, 96, 96, 0.05f, tftWidth / 2.0f); blackout = oldBo;
-                for (int s = 0; s < 40; s++) spr.drawFastHLine(fastRand() % (tftWidth - 10), fastRand() % tftHeight, 8, flash ? NB_WHITE : NB_RED);
-                spr.pushSprite(0, 0);
+                for (int s = 0; s < 40; s++) spr.fillRect(fastRand() % (tftWidth - 10), fastRand() % tftHeight, 8, 1, flash ? NB_WHITE : NB_RED);
+               spr.pushSprite(0, 0);
             } else {
                 nbState = NB_OVER; spr.fillSprite(NB_DARKRED); spr.pushSprite(0, 0);
                 tft.setTextColor(NB_WHITE, NB_DARKRED); tft.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); tft.print("BAN DA BI BAT!");
