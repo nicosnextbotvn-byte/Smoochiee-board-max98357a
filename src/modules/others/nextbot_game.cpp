@@ -215,7 +215,7 @@ static void drawChaseStatic(float dist, int vH) {
             spr.fillRect(bx, by, bw, 1, (r & 1) ? NB_WHITE : NB_DARKGRAY);
             if (dist < 2.4f) spr.fillRect(max(0, bx - 6), min(vH - 1, by + 1), bw, 1, NB_RED);
         }
-    }
+    
         }
     }
     if (dist < 2.3f && ((millis() / 75) % 2 == 0)) { spr.drawRect(0, 0, tftWidth, vH, NB_RED); spr.drawRect(1, 1, tftWidth - 2, vH - 2, NB_DARKRED); }
@@ -479,13 +479,13 @@ void nextbot_loop() {
         if (nbState == NB_JUMPSCARE) {
             unsigned long el = now - jumpscareStart;
             if (el < 1200) {
-                bool flash = ((el / 55) % 2 == 0); spr.fillSprite(flash ? NB_RED : NB_BLACK);
+                bool flash = ((el / 55) % 2 == 0); spr.fillRect(0, 0, tftWidth, tftHeight, flash ? NB_RED : NB_BLACK);
                 int jx = tftWidth / 2 - 48 + ((int)(fastRand() % 17) - 8), jy = (tftHeight - 96) / 2 + ((int)(fastRand() % 17) - 8);
                 bool oldBo = blackout; blackout = false; drawBot(killerType, jx, jy, 96, 96, 0.05f, tftWidth / 2.0f); blackout = oldBo;
                 for (int s = 0; s < 40; s++) spr.fillRect(fastRand() % (tftWidth - 10), fastRand() % tftHeight, 8, 1, flash ? NB_WHITE : NB_RED);
                spr.pushSprite(0, 0);
             } else {
-                nbState = NB_OVER; spr.fillSprite(NB_DARKRED); spr.pushSprite(0, 0);
+                nbState = NB_OVER; spr.fillRect(0, 0, tftWidth, tftHeight, NB_DARKRED); spr.pushSprite(0, 0);
                 tft.setTextColor(NB_WHITE, NB_DARKRED); tft.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); tft.print("BAN DA BI BAT!");
                 tft.setTextColor(NB_YELLOW, NB_DARKRED); tft.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); tft.printf("SONG SOT: %d GIAY", surviveSec);
                 tft.setTextColor(NB_CYAN, NB_DARKRED); tft.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); tft.print("OK: Choi lai | DUOI: Menu");
@@ -636,7 +636,7 @@ void nextbot_loop() {
                 if (dPlayer < 0.48f && !inSafeZone) {
                 killerType = bots[i].type; nbSfx("jumpscare", 150, 450);
                 if (jumpscareEnabled) { nbState = NB_JUMPSCARE; jumpscareStart = now; }
-                else { nbState = NB_OVER; spr.fillSprite(NB_DARKRED); spr.pushSprite(0, 0); tft.setTextColor(NB_WHITE, NB_DARKRED); tft.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); tft.print("BAN DA BI BAT!"); tft.setTextColor(NB_YELLOW, NB_DARKRED); tft.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); tft.printf("SONG SOT: %d GIAY", surviveSec); tft.setTextColor(NB_CYAN, NB_DARKRED); tft.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); tft.print("OK: Choi lai | DUOI: Menu"); }
+                else { nbState = NB_OVER; spr.fillRect(0, 0, tftWidth, tftHeight, NB_DARKRED); spr.pushSprite(0, 0); tft.setTextColor(NB_WHITE, NB_DARKRED); tft.setCursor(tftWidth / 2 - 42, tftHeight / 2 - 22); tft.print("BAN DA BI BAT!"); tft.setTextColor(NB_YELLOW, NB_DARKRED); tft.setCursor(tftWidth / 2 - 48, tftHeight / 2 - 6); tft.printf("SONG SOT: %d GIAY", surviveSec); tft.setTextColor(NB_CYAN, NB_DARKRED); tft.setCursor(tftWidth / 2 - 54, tftHeight / 2 + 14); tft.print("OK: Choi lai | DUOI: Menu"); }
                 break;
             }
         }
