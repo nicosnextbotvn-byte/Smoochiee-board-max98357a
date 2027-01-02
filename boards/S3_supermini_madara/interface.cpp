@@ -47,9 +47,13 @@ void _setup_gpio() {
     digitalWrite(TFT_MOSI, HIGH);
     pinMode(TFT_SCLK, OUTPUT);
 
-    pinMode(TFT_RST, OUTPUT);
+        pinMode(TFT_RST, OUTPUT);
+#ifndef TFT_DC
+#define TFT_DC 13
+#endif
     pinMode(TFT_DC, OUTPUT);
     digitalWrite(TFT_DC, HIGH);
+
 
     hal_buttons_init(buttonsCfg(), 3);
 
