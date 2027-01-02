@@ -442,6 +442,14 @@ void nextbot_setup() {
     allies[2] = {20.5f, 18.5f, currentFloor, NB_YELLOW, 0, true, 1, 0.0f, 0};
     nbState = NB_START; drawNbMenu(); nextbot_loop();
 }
+static bool allyCanWalk(int fl, float x, float y) {
+    int mx = (int)x, my = (int)y;
+    if (mx < 0 || mx >= MAP_SIZE || my < 0 || my >= MAP_SIZE) return false;
+    uint8_t c = worldMap[fl][mx][my];
+    return (c == 0 || c == 4 || c == 7 || c == 12 || c == 21 || c == 22 || c == 27 || c == 28);
+}
+
+
 void nextbot_loop() {
     static unsigned long escStart = 0, lastEsc = 0, lastBeep = 0; static bool escHold = false, upLk = false, dnLk = false;
     static const float dir8X[8] = {1, -1, 0, 0, 0.707f, 0.707f, -0.707f, -0.707f}, dir8Y[8] = {0, 0, 1, -1, 0.707f, -0.707f, 0.707f, -0.707f};
