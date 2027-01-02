@@ -215,11 +215,11 @@ static void drawChaseStatic(float dist, int vH) {
             spr.fillRect(bx, by, bw, 1, (r & 1) ? NB_WHITE : NB_DARKGRAY);
             if (dist < 2.4f) spr.fillRect(max(0, bx - 6), min(vH - 1, by + 1), bw, 1, NB_RED);
         }
-    
-        }
     }
     if (dist < 2.3f && ((millis() / 75) % 2 == 0)) { spr.drawRect(0, 0, tftWidth, vH, NB_RED); spr.drawRect(1, 1, tftWidth - 2, vH - 2, NB_DARKRED); }
 }
+
+
 static void drawAlly(int idx, int scX, int sH, float dist, int pOff, int vH) {
     if (sH < 4) return;
     int w = max(3, sH / 2), x0 = scX - w / 2, y0 = vH / 2 - sH / 2 + pOff - (int)(allies[idx].jumpZ * 26.0f);
