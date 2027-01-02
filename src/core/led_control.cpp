@@ -15,6 +15,7 @@
 #endif
 
 
+#include "led_control.h"
 #include "core/display.h"
 #include "core/utils.h"
 #include <globals.h>
