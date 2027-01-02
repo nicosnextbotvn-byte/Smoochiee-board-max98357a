@@ -187,14 +187,3 @@ void messenger_setup() {
     esp_now_deinit();
 }
 
-// Fallback đầy đủ cho toàn bộ hệ thống LED của Bruce Firmware
-__attribute__((weak)) void beginLed() {}
-__attribute__((weak)) void blinkLed() {}
-__attribute__((weak)) void blinkLed(int count) {}
-__attribute__((weak)) void ledSetup() {}
-__attribute__((weak)) void setLedBrightness(int b) {}
-__attribute__((weak)) void applyLedColor() {}
-__attribute__((weak)) void setLedColorConfig() {}
-__attribute__((weak)) void setLedEffectConfig() {}
-__attribute__((weak)) void setLedBrightnessConfig() {}
-__attribute__((weak)) void ledOff() {}
