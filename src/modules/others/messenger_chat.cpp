@@ -80,7 +80,7 @@ void drawChatLeft(int splitX, int inputY, const String &draft) {
     tft.setTextColor(TFT_WHITE);
     tft.drawString(draft + "|", 6, inputY + 7);
 }
-}
+
 void drawMiniKbRight(int splitX, int sR, int sC) {
     int cW = (tftWidth - splitX) / 4, cH = tftHeight / 8;
     tft.setTextSize(1);
