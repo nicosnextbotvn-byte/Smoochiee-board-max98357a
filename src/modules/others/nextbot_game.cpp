@@ -5,10 +5,7 @@
 #include <SD.h>
 #include <globals.h>
 #include <math.h>
-extern void __attribute__((weak)) playAudioFile(const String &filename, PlaybackMode mode);
-extern void __attribute__((weak)) stopAudioPlayback();
-#define playAudioFile(...) do { if (playAudioFile) playAudioFile(__VA_ARGS__); } while(0)
-#define stopAudioPlayback() do { if (stopAudioPlayback) stopAudioPlayback(); } while(0)
+bool __attribute__((weak)) playAudioFile(const String &filename, PlaybackMode mode);
 
 #define NB_BLACK 0x0000
 #define NB_WHITE 0xFFFF
